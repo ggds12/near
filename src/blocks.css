@@ -1,0 +1,119 @@
+.blocks {
+  min-height: 44vh;
+}
+.block {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+  border-radius: 7px;
+  padding: 3px 4px;
+}
+.block:focus-within,
+.block:hover {
+  background: var(--hover);
+}
+.block-lead {
+  width: 22px;
+  flex: none;
+  padding-top: 5px;
+  text-align: center;
+  color: var(--muted);
+}
+.block-lead:empty {
+  width: 4px;
+}
+.block-lead input {
+  width: auto;
+  margin: 4px 0 0;
+  accent-color: var(--accent);
+}
+.block textarea,
+.doc .block textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 5px 4px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: none;
+  box-shadow: none;
+  line-height: 1.6;
+}
+.block[data-kind="h1"] textarea {
+  font-size: 22px;
+  font-weight: 620;
+}
+.block[data-kind="h2"] textarea {
+  font-size: 18px;
+  font-weight: 600;
+}
+.block:is(
+    [data-kind="h3"],
+    [data-kind="h4"],
+    [data-kind="h5"],
+    [data-kind="h6"]
+  )
+  textarea {
+  font-size: 15px;
+  font-weight: 590;
+}
+.block[data-kind="quote"] textarea {
+  border-left: 2px solid var(--accent);
+  border-radius: 0;
+  padding-left: 12px;
+  color: var(--dim);
+}
+.block:is([data-kind="code"], [data-kind="raw"]) textarea {
+  font:
+    12.5px/1.6 ui-monospace,
+    Menlo,
+    monospace;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 9px 11px;
+}
+.block-tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  opacity: 0;
+}
+.block:hover .block-tools,
+.block:focus-within .block-tools {
+  opacity: 1;
+}
+.block-tools select {
+  width: 118px;
+  height: 27px;
+  padding: 2px 5px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.block-tools button {
+  padding: 5px;
+}
+.block-tools svg {
+  width: 14px;
+  height: 14px;
+}
+.blocks-foot {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+@media (hover: none), (max-width: 640px) {
+  .block {
+    flex-wrap: wrap;
+  }
+  .block textarea {
+    flex-basis: calc(100% - 30px);
+  }
+  .block-tools {
+    opacity: 1;
+    margin-left: auto;
+  }
+}

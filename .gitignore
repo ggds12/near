@@ -1,0 +1,14 @@
+node_modules
+dist
+.near
+.env*
+test-results
+playwright-report
+.DS_Store
+desktop/build
+*.sqlite*
+*.db
+*.pem
+*.key
+*.p12
+*.log
