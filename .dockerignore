@@ -11,9 +11,10 @@
 !src
 !checks
 !tests
-# The type check follows the checks into these two.
+# The type check follows the checks into these.
 !desktop/app/release.ts
 !desktop/app/update.ts
+!deploy/vertra.ts
 **/.DS_Store
 **/.env*
 **/*.sqlite*

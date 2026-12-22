@@ -75,6 +75,30 @@ Funciona como aplicativo Node.js 26 comum, sem Docker. Aplicativos com endereço
 - O link da primeira conta aparece nos logs do aplicativo.
 - As cópias diárias ficam no mesmo servidor. Baixe snapshots pela API para guardar fora.
 
+### Publicar a cada `feat:` ou `fix:`
+
+Na `main`, depois que todos os testes passam, o GitHub executa `deploy/vertra.ts`:
+
+1. Pede à Vertra um snapshot do aplicativo com os dados. Sem snapshot pronto, nada é enviado.
+2. Envia o código e reinicia. A pasta `data` nunca entra no envio.
+3. Ao iniciar uma versão nova, o servidor copia o banco para `data/backups/before-<versão>.sqlite` antes de abri-lo e mantém as 5 cópias mais recentes.
+4. Espera o site responder com a versão nova. Se ele não responder, volta ao código anterior e a execução fica vermelha. Os dados não são alterados pela volta.
+
+Para ligar, crie no GitHub o ambiente `site`, liberado só para a `main`, com estes segredos:
+
+| Segredo | Valor |
+|---|---|
+| `VERTRA_API_KEY` | Chave da Vertra só com `apps:read`, `apps:write`, `apps:files`, `snapshots:read` e `snapshots:write` |
+| `VERTRA_APP_ID` | ID do aplicativo |
+| `VERTRA_WORKSPACE_ID` | Só se o aplicativo estiver em um workspace |
+| `NEAR_URL` | Endereço do site, igual a `NEAR_ORIGIN` |
+
+Por último, crie a variável do repositório `NEAR_DEPLOY` com o valor `vertra`. Sem ela, nada é publicado. Apague-a para desligar.
+
+Não ligue ao mesmo tempo o deploy automático do painel da Vertra: ele publicaria antes dos testes e sem snapshot.
+
+Cada publicação usa um snapshot manual da cota do plano, e eles são apagados após 30 dias. Para voltar também os dados, restaure o snapshot pelo painel. **Isso descarta tudo o que foi feito depois dele.**
+
 ## Atualizar
 
 ```bash

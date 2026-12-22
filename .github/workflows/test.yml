@@ -1,6 +1,7 @@
 # Every push is tested and builds both installers. On main, a commit that
 # starts with feat: or fix: also publishes a release, and the installed apps
-# find it within a minute.
+# find it within a minute. When the repository variable NEAR_DEPLOY is "vertra",
+# the same commit also goes to the NEAR server on Vertra Cloud.
 name: Test
 on:
   push:
@@ -134,3 +135,26 @@ jobs:
           printf '%s\n' "$NOTES" | sed 's/^/- /' > notes.md
           gh release create "v$VERSION" $(find files -type f) --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "NEAR $VERSION" --notes-file notes.md
+
+  site:
+    needs: [plan, test, installer]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.version && vars.NEAR_DEPLOY == 'vertra'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    # The secrets live in this environment, which only main can use.
+    environment: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Snapshot, publish and check
+        env:
+          VERTRA_API_KEY: ${{ secrets.VERTRA_API_KEY }}
+          VERTRA_APP_ID: ${{ secrets.VERTRA_APP_ID }}
+          VERTRA_WORKSPACE_ID: ${{ secrets.VERTRA_WORKSPACE_ID }}
+          NEAR_URL: ${{ secrets.NEAR_URL }}
+        run: node deploy/vertra.ts
