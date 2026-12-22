@@ -10,7 +10,8 @@ test.beforeAll(async ({ request }) => {
     headers: { origin },
     data: { action: "register", ...account },
   });
-  expect(setup.status()).toBe(200);
+  // After a failure a new worker finds the account already there.
+  expect([200, 409]).toContain(setup.status());
 });
 test.beforeEach(async ({ context }) => {
   const login = await context.request.post("/api/session", {
@@ -156,8 +157,11 @@ test("stale writes cannot overwrite newer changes", async ({
     button(p, "Priority for NEA-148").click(),
     button(second, "Priority for NEA-148").click(),
   ]);
+  // A tab behind another may stop drawing, so each comes forward for its click.
+  await p.bringToFront();
   await p.locator(".menu").getByText("Low").click();
   await saved(p);
+  await second.bringToFront();
   await second.locator(".menu").getByText("Medium").click();
   await expect(second.locator(".error")).toContainText("another tab");
   await p.reload();
