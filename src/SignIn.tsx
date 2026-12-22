@@ -224,9 +224,9 @@ export function SignIn({ first }: { first: boolean }) {
         </h1>
         <p key={signup ? "up" : "in"}>
           {first
-            ? "The first account on this Mac owns the existing personal workspace, GitHub connection and local MCP access."
+            ? "The first account on this computer owns the existing personal workspace, GitHub connection and local MCP access."
             : signup
-              ? "Create a private workspace on this Mac."
+              ? "Create a private workspace on this computer."
               : "Sign in to your local workspace."}
         </p>
         <form
@@ -425,7 +425,7 @@ export function SignIn({ first }: { first: boolean }) {
           </button>
         )}
         <small>
-          <LockKeyhole size={12} /> Stored locally on this Mac
+          <LockKeyhole size={12} /> Stored locally on this computer
         </small>
       </div>
       <div className="bar" />

@@ -29,6 +29,7 @@ import {
 import { ExtraProperties } from "./Editors";
 import { GitHubLinks } from "./Integrations";
 import { play } from "./motion";
+import { modKey } from "./platform";
 
 import {
   blockersOf,
@@ -360,7 +361,7 @@ export function IssuePage({
                 <button
                   className="send"
                   aria-label="Send comment"
-                  title="Comment (⌘ Enter)"
+                  title={"Comment (" + modKey + " Enter)"}
                   disabled={!note.trim()}
                 >
                   <ArrowUp size={15} />

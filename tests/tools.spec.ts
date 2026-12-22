@@ -137,7 +137,9 @@ test("channels hide the webhook, stay owner-only and refuse the demo", async ({
   expect(log.status()).toBe(200);
   expect(await log.text()).not.toContain(invite.code);
   await p.goto("/?space=demo#assistant");
-  await expect(p.getByText("The assistant is not installed.")).toBeVisible();
+  await expect(
+    p.getByText(/The assistant (is not installed|uses Apple Intelligence)/),
+  ).toBeVisible();
 });
 test("profile name, photo and password apply across teams and sessions", async ({
   page: p,

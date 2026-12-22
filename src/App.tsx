@@ -118,6 +118,7 @@ import { History } from "./History";
 import { Assistant } from "./Assistant";
 import { ImportDialog } from "./ImportDialog";
 import { approach, Stage, useGlide, useLeaving, useNearLight } from "./motion";
+import { modKey } from "./platform";
 import {
   CircleDashed,
   CircleHelp,
@@ -222,7 +223,7 @@ const filters: Field[] = [
 const shortcutList = [
   ["Create issue", "C"],
   ["Search issues", "/"],
-  ["Command menu", "⌘ K"],
+  ["Command menu", modKey + " K"],
   ["Filter", "F"],
   ["Toggle board", "B"],
   ["Navigate issues", "↑ ↓"],

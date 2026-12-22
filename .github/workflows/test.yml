@@ -1,0 +1,41 @@
+name: Test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Windows app opens, serves NEAR and stops with its window
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm run desktop
+          if ($LASTEXITCODE) { throw 'npm run desktop failed' }
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'NEAR.lnk'
+          Start-Process $link
+          function Test-Near { try { (Invoke-RestMethod http://127.0.0.1:5184/api/health -TimeoutSec 2).service -eq 'NEAR' } catch { $false } }
+          function Get-View { Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*--app=http://127.0.0.1:5184/*' } }
+          $end = (Get-Date).AddSeconds(60)
+          while (-not ((Test-Near) -and (Get-View))) { if ((Get-Date) -gt $end) { throw 'NEAR did not open' }; Start-Sleep 1 }
+          Start-Sleep 5
+          if (-not (Get-View)) { throw 'The window closed by itself' }
+          Get-View | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          $end = (Get-Date).AddSeconds(20)
+          while (Test-Near) { if ((Get-Date) -gt $end) { throw 'The server kept running' }; Start-Sleep 1 }

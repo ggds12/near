@@ -82,6 +82,12 @@ export function Assistant({
             folder and reopen this page.
           </div>
         )}
+        {state === "unsupported" && (
+          <div className="plan-empty">
+            The assistant uses Apple Intelligence, so it needs a Mac. Everything
+            else in NEAR works on this computer.
+          </div>
+        )}
         {state === "unavailable" && (
           <div className="plan-empty">
             Apple Intelligence is not available. Check System Settings on this

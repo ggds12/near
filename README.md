@@ -17,6 +17,8 @@ npm start
 
 Open http://127.0.0.1:5184 and create your account. The first account on the computer becomes the main one. Choose a password you will remember, because there is no recovery by email.
 
+NEAR runs on macOS and Windows. On Windows, `npm run desktop` adds a NEAR shortcut to the Desktop and the Start menu. Only the AI assistant needs a Mac.
+
 ## What you get
 
 - **Issues:** list, board, timeline, sub-issues, dependencies, labels, SLAs, triage and recurring work.
@@ -24,7 +26,7 @@ Open http://127.0.0.1:5184 and create your account. The first account on the com
 - **Writing:** documents with a block editor, Markdown, files, mentions and 19 ready-made templates in English and Portuguese.
 - **Teams:** private teams by invitation, with owner, editor and viewer roles and live updates.
 - **Connections:** GitHub pull requests (read only), Slack and Discord notifications, CSV import from Linear, and a local MCP server for AI agents.
-- **Look:** 12 themes, team and project photos, and an optional Mac app (`npm run desktop`).
+- **Look:** 12 themes, team and project photos, and an optional app for Mac and Windows (`npm run desktop`).
 
 ## Know before you use it
 

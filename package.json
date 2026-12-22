@@ -9,7 +9,7 @@
     "test": "node --test checks/*.test.ts && playwright test",
     "start": "node start.mjs",
     "mcp": "node server/mcp.ts",
-    "desktop": "bash desktop/build.sh",
+    "desktop": "node desktop/build.mjs",
     "assistant": "mkdir -p .near && xcrun swiftc -O -parse-as-library server/Assistant.swift -o .near/assistant && .near/assistant --check"
   },
   "dependencies": {

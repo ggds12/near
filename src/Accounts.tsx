@@ -265,7 +265,7 @@ export function Teams() {
             <h3>{page === "join" ? "Join a team" : "Create a private team"}</h3>
             <p>
               {page === "join"
-                ? "Enter the code from the team owner on this Mac."
+                ? "Enter the code from the team owner on this computer."
                 : "Only invited accounts can access this team. Your personal issues and integrations stay separate."}
             </p>
             {page === "join" ? (

@@ -15,6 +15,14 @@ Execute `npm run desktop` e abra `desktop/build/NEAR.app`. Para deixá-lo no Doc
 - O app depende desta pasta do projeto e do Node.js instalado. Se mover a pasta ou atualizar o Node por outro caminho, gere o app novamente. Ele é assinado só para este Mac e não serve para distribuição.
 - A sessão é separada do navegador. Entre com a mesma conta. Links externos abrem no navegador padrão.
 
+### App para Windows
+
+Com o Node.js 26 instalado, execute `npm ci` e depois `npm run desktop`. O comando cria o atalho **NEAR** na Área de Trabalho e no Menu Iniciar. Ele inicia o servidor sem janela de terminal, abre o NEAR em uma janela própria do Microsoft Edge e encerra o servidor ao fechar. Para usar outro navegador baseado em Chromium, defina a variável `NEAR_BROWSER` com o caminho do executável.
+
+- O atalho depende desta pasta e do Node.js. Se mover a pasta ou atualizar o Node por outro caminho, execute o comando novamente.
+- A sessão é separada do navegador, em `%LOCALAPPDATA%\NEAR`. Os dados continuam em `.near`. O Windows não aplica as permissões restritas que o NEAR usa no Mac, então mantenha o projeto dentro da sua pasta de usuário.
+- O assistente **Agent** usa o modelo da Apple e só funciona no Mac. O conector do GitHub precisa do [GitHub CLI](https://cli.github.com) instalado.
+
 ## Navegação
 
 - A barra lateral segue a ordem **Inbox**, **Reviews**, **Issues** (as suas), **Documents** e **Agent**. Em **Workspace** ficam **Home** (painel), **Initiatives**, **Projects**, **Views**, **Automations** e **More** (Reports, Timeline, Customers, Triage e Archive). Cada equipe tem **Home**, **Issues**, **Cycles** (com o ciclo atual e o próximo), **Projects** e **Views**. **Triage** aparece na equipe quando há itens à espera.
@@ -191,7 +199,7 @@ Ambiente testado com Node.js 26, npm 11 e Chrome no macOS. Em uma nova cópia, i
 
 - `npm start` inicia o app ou reconhece uma instância já ativa.
 - `npm run build` verifica o TypeScript e compila a interface. A pasta dist sozinha não inclui a API SQLite, que roda com o servidor local do Vite.
-- `npm run desktop` gera o app para macOS e `npm run assistant` compila o assistente. Requerem as ferramentas de linha de comando do Xcode.
+- `npm run desktop` gera o app para macOS ou o atalho para Windows, e `npm run assistant` compila o assistente. No Mac, os dois requerem as ferramentas de linha de comando do Xcode.
 - `npm test` executa testes do servidor, das regras, dos conectores, da importação, dos blocos e do MCP, seguidos de testes Playwright na porta 5185. Todos usam bancos temporários em memória. Requer Google Chrome.
 
 ## Licença

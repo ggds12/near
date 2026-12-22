@@ -205,7 +205,10 @@ export function assistant(find: () => Run | undefined) {
   return {
     async info() {
       const run = find();
-      if (!run) return { state: "missing" };
+      if (!run)
+        return {
+          state: process.platform === "darwin" ? "missing" : "unsupported",
+        };
       try {
         return { state: await run(["--check"], "") };
       } catch {

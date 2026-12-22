@@ -269,5 +269,8 @@ test("assistant sends a bounded context, computes totals and rejects parallel qu
   finish("See NEA-3");
   assert.equal((await first).answer, "See NEA-3");
   const none = assistant(() => undefined);
-  assert.equal((await none.info()).state, "missing");
+  assert.equal(
+    (await none.info()).state,
+    process.platform === "darwin" ? "missing" : "unsupported",
+  );
 });
