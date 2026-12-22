@@ -13,10 +13,7 @@
     <title>NEAR · Issues</title>
   </head>
   <body style="margin: 0; background: #000000">
-    <script>
-      if (/^#[0-9a-f]{6}$/i.test(localStorage.nearBase ?? ""))
-        document.body.style.background = localStorage.nearBase;
-    </script>
+    <script src="/first-paint.js"></script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

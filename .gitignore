@@ -6,6 +6,7 @@ test-results
 playwright-report
 .DS_Store
 desktop/build
+desktop/app/out
 *.sqlite*
 *.db
 *.pem

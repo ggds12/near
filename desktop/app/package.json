@@ -1,0 +1,15 @@
+{
+  "name": "near",
+  "productName": "NEAR",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Issues, projects and docs",
+  "author": "NEAR",
+  "license": "AGPL-3.0-only",
+  "main": "boot.cjs",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

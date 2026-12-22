@@ -26,7 +26,7 @@ import {
   fetchRepo,
   validRepo,
 } from "./github.ts";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 
 async function body(req: IncomingMessage, limit: number) {
   let raw = "";
@@ -37,9 +37,19 @@ async function body(req: IncomingMessage, limit: number) {
   }
   return JSON.parse(raw);
 }
+/** npm start and the tests: the API runs inside the Vite server. */
 export function setup(server: ViteDevServer) {
+  const api = createApi(server.config.root);
+  server.httpServer?.once("listening", api.sync);
+  server.httpServer?.once("close", () => {
+    api.stop();
+    api.db.close();
+  });
+  server.middlewares.use("/api", api.handle);
+}
+export function createApi(root: string) {
   const test = !!process.env.NEAR_TEST;
-  const db = openStore(server.config.root, test);
+  const db = openStore(root, test);
   setupAccounts(db);
   setupInbox(db);
   const auth = authentication(db);
@@ -72,9 +82,7 @@ export function setup(server: ViteDevServer) {
   function recurring() {
     if (!stopped && runSchedules(db)) live.publish();
   }
-  const helper = assistant(() =>
-    test ? undefined : localModel(server.config.root),
-  );
+  const helper = assistant(() => (test ? undefined : localModel(root)));
   let posting = false;
   const courier = setInterval(async () => {
     if (posting || stopped || test) return;
@@ -91,16 +99,14 @@ export function setup(server: ViteDevServer) {
   const scheduler = setInterval(recurring, 60000);
   recurring();
   const timer = setInterval(tick, 120000);
-  server.httpServer?.once("listening", tick);
-  server.httpServer?.once("close", () => {
+  function stop() {
     stopped = true;
     clearInterval(timer);
     clearInterval(scheduler);
     clearInterval(courier);
     live.close();
-    db.close();
-  });
-  server.middlewares.use("/api", async (req, res) => {
+  }
+  async function handle(req: IncomingMessage, res: ServerResponse) {
     function send(status: number, value: unknown = {}) {
       res.statusCode = status;
       res.end(JSON.stringify(value));
@@ -364,5 +370,6 @@ export function setup(server: ViteDevServer) {
       if (e instanceof ApiError) return send(e.status, { error: e.message });
       send(400, { error: "Invalid request." });
     }
-  });
+  }
+  return { db, handle, sync: tick, stop };
 }

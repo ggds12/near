@@ -4,7 +4,16 @@ An open source workspace for issues, projects and docs. It runs on your own comp
 
 [Guia completo em português](README.pt-BR.md)
 
-## Start
+## Install the app
+
+- [Download for Mac](https://github.com/ggds12/near/releases/latest/download/NEAR-mac.dmg) (macOS 13 or later): open it and drag NEAR to Applications.
+- [Download for Windows](https://github.com/ggds12/near/releases/latest/download/NEAR-windows.exe) (64-bit): open it and NEAR installs itself.
+
+The installers are not signed by a paid certificate yet, so the system asks you to confirm the first time. On a Mac, try to open NEAR, then go to **System Settings → Privacy & Security** and choose **Open Anyway**. On Windows, choose **More info → Run anyway**.
+
+On first launch, choose between keeping everything on this computer and joining a NEAR server with its address or an invitation link. New versions download by themselves. When one is ready, the icon at the top right becomes an **Update** button.
+
+## Run from the source
 
 You need [Node.js 26](https://nodejs.org).
 
@@ -17,7 +26,7 @@ npm start
 
 Open http://127.0.0.1:5184 and create your account. The first account on the computer becomes the main one. Choose a password you will remember, because there is no recovery by email.
 
-NEAR runs on macOS and Windows. On Windows, `npm run desktop` adds a NEAR shortcut to the Desktop and the Start menu. Only the AI assistant needs a Mac.
+NEAR runs on macOS and Windows. Only the AI assistant needs a Mac. `npm run desktop` makes an app that uses this folder and its data. It does not update by itself.
 
 ## What you get
 
@@ -26,12 +35,12 @@ NEAR runs on macOS and Windows. On Windows, `npm run desktop` adds a NEAR shortc
 - **Writing:** documents with a block editor, Markdown, files, mentions and 19 ready-made templates in English and Portuguese.
 - **Teams:** private teams by invitation, with owner, editor and viewer roles and live updates.
 - **Connections:** GitHub pull requests (read only), Slack and Discord notifications, CSV import from Linear, and a local MCP server for AI agents.
-- **Look:** 12 themes, team and project photos, and an optional app for Mac and Windows (`npm run desktop`).
+- **Look:** 12 themes, team and project photos, and an app for Mac and Windows that updates itself.
 
 ## Know before you use it
 
 - NEAR listens only on `127.0.0.1`. It is not ready to be exposed to the internet, and people on other computers cannot join yet.
-- Your data is in `.near/workspace.sqlite`. Close NEAR and copy that file to make a backup. Git ignores the folder.
+- Your data is in `.near/workspace.sqlite`. Close NEAR and copy that file to make a backup. Git ignores the folder. The installed app keeps its own data in `~/Library/Application Support/NEAR` or `%APPDATA%\NEAR`, with a copy from before each of the last five updates in `backups`.
 - GitHub sync uses the login of the [GitHub CLI](https://cli.github.com). NEAR never stores that token.
 
 ## Develop
@@ -39,7 +48,10 @@ NEAR runs on macOS and Windows. On Windows, `npm run desktop` adds a NEAR shortc
 ```bash
 npm test        # server checks and browser tests (needs Google Chrome)
 npm run build   # type check and production bundle
+npm ci --prefix desktop/app && npm run installer   # installer for this system
 ```
+
+A push to `main` with a commit that starts with `feat:` or `fix:` publishes a new version after all tests pass. The installed apps look for it every minute. If a change needs a new Electron, raise `shell` in `desktop/app/boot.cjs`, and the apps will ask for the new installer instead.
 
 The interface is React and TypeScript in `src`. The API is in `server` and runs inside the Vite server. Tests use fictional data and an in-memory database.
 

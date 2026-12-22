@@ -2,20 +2,34 @@
 
 Aplicativo local de gestão de projetos inspirado no Linear. A interface está em inglês. O código, a marca e os dados do NEAR são independentes da conta do Linear.
 
+## Instalar o app
+
+- [Baixar para Mac](https://github.com/ggds12/near/releases/latest/download/NEAR-mac.dmg) (macOS 13 ou mais novo): abra e arraste o NEAR para Aplicativos.
+- [Baixar para Windows](https://github.com/ggds12/near/releases/latest/download/NEAR-windows.exe) (64 bits): abra e o NEAR se instala sozinho.
+
+Os instaladores ainda não têm a assinatura paga da Apple e da Microsoft, então o sistema pede confirmação na primeira vez. No Mac, tente abrir o NEAR e depois escolha **Abrir Mesmo Assim** em **Ajustes do Sistema → Privacidade e Segurança**. No Windows, escolha **Mais informações → Executar assim mesmo**.
+
+Na primeira abertura, escolha **On this computer**, com dados só nesta máquina, ou **Join a NEAR server**, com o endereço do servidor ou o link de convite. Para mudar depois, use **Change Where NEAR Runs…** no menu NEAR.
+
+- **Atualizações:** o app procura uma versão nova a cada minuto e baixa sozinho. Quando está pronta, o ícone no canto superior direito vira o botão **Update**, que reinicia o app. Quem não clicar recebe a versão nova na próxima abertura. Se uma versão não abrir, o app volta para a anterior.
+- **Publicar uma versão:** envie para a `main` um commit que comece com `feat:` ou `fix:`. Depois que todos os testes passam, o GitHub publica a versão e os instaladores. Outros prefixos, como `docs:`, não publicam.
+- **Servidor:** no modo servidor, a interface vem do servidor. O botão atualiza só o app, e a tela muda quando o servidor é publicado.
+- **Dados:** ficam em `~/Library/Application Support/NEAR` ou `%APPDATA%\NEAR`, separados dos dados desta pasta. A pasta `backups` guarda uma cópia de antes de cada uma das últimas cinco atualizações.
+
 ## Abrir no T3 Code
 
 No projeto **NEAR**, execute **Iniciar NEAR**. O servidor escuta apenas em 127.0.0.1. Cada conta tem um espaço pessoal. O menu no canto superior esquerdo alterna entre ele e as suas equipes e permite sair com **Sign out**.
 
 - [Personal workspace](http://127.0.0.1:5184/) começa sem tarefas ou projetos. Em **Settings → Local members**, edite o perfil **Me** ou adicione perfis locais.
 
-### App para macOS
+### App para macOS a partir desta pasta
 
 Execute `npm run desktop` e abra `desktop/build/NEAR.app`. Para deixá-lo no Dock, mantenha o ícone depois de abrir. O app usa o servidor que já estiver ligado ou inicia um próprio, encerrado ao sair. Se o T3 Code estiver usando esse servidor, ele também para ao fechar o app.
 
 - O app depende desta pasta do projeto e do Node.js instalado. Se mover a pasta ou atualizar o Node por outro caminho, gere o app novamente. Ele é assinado só para este Mac e não serve para distribuição.
 - A sessão é separada do navegador. Entre com a mesma conta. Links externos abrem no navegador padrão.
 
-### App para Windows
+### App para Windows a partir desta pasta
 
 Com o Node.js 26 instalado, execute `npm ci` e depois `npm run desktop`. O comando cria o atalho **NEAR** na Área de Trabalho e no Menu Iniciar. Ele inicia o servidor sem janela de terminal, abre o NEAR em uma janela própria do Microsoft Edge e encerra o servidor ao fechar. Para usar outro navegador baseado em Chromium, defina a variável `NEAR_BROWSER` com o caminho do executável.
 

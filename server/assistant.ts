@@ -186,7 +186,8 @@ export const drafting = (ask: string) =>
   );
 export type Run = (args: string[], input: string) => Promise<string>;
 export function localModel(root: string): Run | undefined {
-  const binary = join(root, ".near", "assistant");
+  // The installed app brings its own copy.
+  const binary = process.env.NEAR_ASSISTANT || join(root, ".near", "assistant");
   if (process.platform !== "darwin" || !existsSync(binary)) return;
   return (args, input) =>
     new Promise((ok, fail) => {

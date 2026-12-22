@@ -1,9 +1,14 @@
+# Every push is tested and builds both installers. On main, a commit that
+# starts with feat: or fix: also publishes a release, and the installed apps
+# find it within a minute.
 name: Test
 on:
   push:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
 jobs:
   test:
     strategy:
@@ -39,3 +44,93 @@ jobs:
           Get-View | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
           $end = (Get-Date).AddSeconds(20)
           while (Test-Near) { if ((Get-Date) -gt $end) { throw 'The server kept running' }; Start-Sleep 1 }
+
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      notes: ${{ steps.next.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - id: next
+        run: node desktop/app/release.ts
+
+  installer:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      NEAR_VERSION: ${{ needs.plan.outputs.version }}
+      NEAR_NOTES: ${{ needs.plan.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - run: npm ci
+      - run: npm ci --prefix desktop/app
+      - run: npx tsc -p desktop/app
+      - run: npm run installer
+      - name: Install and use NEAR on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Process desktop/app/out/installer/NEAR-windows.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter NEAR.exe | Select-Object -First 1
+          if (-not $exe) { throw 'NEAR was not installed' }
+          node desktop/app/smoke.ts $exe.FullName
+          if ($LASTEXITCODE) { throw 'NEAR did not pass' }
+      - name: Install and use NEAR on a Mac
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" desktop/app/out/installer/NEAR-mac.dmg
+          cp -R "$RUNNER_TEMP/dmg/NEAR.app" /Applications/
+          codesign --verify --deep --strict /Applications/NEAR.app
+          node desktop/app/smoke.ts /Applications/NEAR.app/Contents/MacOS/NEAR
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ runner.os }}
+          path: |
+            desktop/app/out/installer/NEAR-*.exe
+            desktop/app/out/installer/NEAR-*.dmg
+          if-no-files-found: error
+          retention-days: 7
+      # One system provides the update file, because each build may differ.
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: update
+          path: desktop/app/out/release/*
+          retention-days: 7
+
+  release:
+    needs: [plan, test, installer]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          NOTES: ${{ needs.plan.outputs.notes }}
+        run: |
+          printf '%s\n' "$NOTES" | sed 's/^/- /' > notes.md
+          gh release create "v$VERSION" $(find files -type f) --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "NEAR $VERSION" --notes-file notes.md

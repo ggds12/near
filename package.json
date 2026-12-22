@@ -10,6 +10,7 @@
     "start": "node start.mjs",
     "mcp": "node server/mcp.ts",
     "desktop": "node desktop/build.mjs",
+    "installer": "node desktop/app/build.ts --installer",
     "assistant": "mkdir -p .near && xcrun swiftc -O -parse-as-library server/Assistant.swift -o .near/assistant && .near/assistant --check"
   },
   "dependencies": {
