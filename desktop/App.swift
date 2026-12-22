@@ -28,6 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.delegate = self
         window.center()
         window.setFrameAutosaveName("NEAR")
+        // The title bar takes the colour of the theme, so the window is one surface.
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        paint(savedColor() ?? .black)
 
         let content = NSView()
         window.contentView = content
@@ -50,9 +54,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             message.widthAnchor.constraint(lessThanOrEqualToConstant: 400),
         ])
         web.failed = { [weak self] in self?.show(error: $0) }
+        web.loaded = { [weak self] in self?.reveal() }
+        web.tinted = { [weak self] in self?.paint($0) }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         start()
+    }
+
+    private func paint(_ color: NSColor) {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return }
+        window.backgroundColor = rgb
+        let light = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent
+        window.appearance = NSAppearance(named: light > 0.5 ? .aqua : .darkAqua)
+        // Remembered so the next launch opens in this colour.
+        UserDefaults.standard.set([rgb.redComponent, rgb.greenComponent, rgb.blueComponent].map(Double.init), forKey: "background")
+    }
+    private func savedColor() -> NSColor? {
+        guard let c = UserDefaults.standard.array(forKey: "background") as? [Double], c.count == 3 else { return nil }
+        return NSColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1)
+    }
+
+    /// Shows the interface once it has loaded, instead of an empty page.
+    private func reveal() {
+        guard web.view.isHidden else { return }
+        spinner.stopAnimation(nil)
+        status.isHidden = true
+        web.view.isHidden = false
+        window.makeFirstResponder(web.view)
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        web.view.alphaValue = 0
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.25
+            web.view.animator().alphaValue = 1
+        }
     }
 
     private func show(error: String) {
@@ -78,9 +112,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             do {
                 try await server.start()
                 web.load()
-                status.isHidden = true
-                web.view.isHidden = false
-                window.makeFirstResponder(web.view)
             } catch {
                 show(error: error.localizedDescription)
             }

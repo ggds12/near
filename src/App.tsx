@@ -13,6 +13,7 @@ import {
 import {
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   type ReactNode,
   type MouseEvent,
@@ -116,6 +117,7 @@ import { Timeline } from "./Timeline";
 import { History } from "./History";
 import { Assistant } from "./Assistant";
 import { ImportDialog } from "./ImportDialog";
+import { approach, Stage, useGlide, useLeaving, useNearLight } from "./motion";
 import {
   CircleDashed,
   CircleHelp,
@@ -236,6 +238,8 @@ type MenuState = {
   name: string;
   x: number;
   y: number;
+  // Where the menu grows from, relative to its own corner.
+  from?: string;
   id?: number;
   field?: Field;
 };
@@ -297,6 +301,19 @@ export function App({
   const [custom, setCustom] = useState("");
   const [show, setShow] = useState(["label", "project", "assignee", "created"]);
   const timer = useRef(0);
+  useNearLight();
+  const [shownMenu, menuLeaving] = useLeaving(menu);
+  const [shownSetting, settingLeaving] = useLeaving(setting, 130);
+  const [shownToast, toastLeaving] = useLeaving(toast, 150);
+  const [sideShown, sideLeaving] = useLeaving(side, 200);
+  // The sidebar only slides in after it has been closed once.
+  const sideClosed = useRef(!side);
+  if (!side) sideClosed.current = true;
+  const mainRef = useRef<HTMLElement>(null);
+  const navRef = useGlide<HTMLDivElement>(".nav.selected");
+  const tabsRef = useGlide<HTMLDivElement>(".active");
+  const settingsNavRef = useGlide<HTMLElement>(".nav.selected");
+  const resultsRef = useGlide<HTMLDivElement>(".selected", 110);
   const all = db.issues.filter((i) => !i.archived);
   const opened = db.issues.find((i) => i.id === openId);
   const planning = planningPages.includes(page);
@@ -428,8 +445,20 @@ export function App({
     if (window.innerWidth <= 800) setSide(false);
     document.querySelector(".scroll")?.scrollTo(0, 0);
   }
+  // On a narrow screen the open tab can be beyond the edge of the bar.
+  useLayoutEffect(() => {
+    tabsRef.current
+      ?.querySelector(".active")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [page, tab, custom]);
   const settingsRef = useRef<HTMLElement>(null);
   useEffect(() => settingsRef.current?.focus(), [!!setting]);
+  const lastSetting = useRef(setting);
+  useLayoutEffect(() => {
+    if (setting && lastSetting.current)
+      approach(document.querySelector(".settings-body > .scroll"), 180);
+    lastSetting.current = setting;
+  }, [setting]);
   const current = useRef(page);
   current.current = page;
   useEffect(() => {
@@ -482,15 +511,18 @@ export function App({
     e.stopPropagation();
     const r = e.currentTarget.getBoundingClientRect();
     const height = Math.min(390, innerHeight - 16);
+    const x = Math.max(8, Math.min(r.left, innerWidth - 266));
+    const y =
+      r.bottom + height < innerHeight
+        ? r.bottom + 5
+        : Math.max(8, Math.min(r.top - height, innerHeight - height - 8));
     setMenu({
       name,
       id,
       field,
-      x: Math.max(8, Math.min(r.left, innerWidth - 266)),
-      y:
-        r.bottom + height < innerHeight
-          ? r.bottom + 5
-          : Math.max(8, Math.min(r.top - height, innerHeight - height - 8)),
+      x,
+      y,
+      from: `${r.left + Math.min(r.width, 236) / 2 - x}px ${r.top + r.height / 2 - y}px`,
     });
   }
   function edit(i: Issue) {
@@ -708,7 +740,8 @@ export function App({
     document.title =
       (opened ? "NEA-" + opened.id + " " + opened.title : heading) + " · NEAR";
   }, [theme, heading, opened?.title, openId]);
-  useEffect(() => {
+  // Before the first paint, so a shortcut works as soon as the page is visible.
+  useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
       if (!modal && !draft && document.querySelector("dialog[open]")) return;
       if (e.key === "Escape" && menu) {
@@ -716,10 +749,32 @@ export function App({
         return;
       }
       if (
+        menu &&
+        ["ArrowDown", "ArrowUp"].includes(e.key) &&
+        !(e.target instanceof HTMLInputElement) &&
+        !(e.target instanceof HTMLSelectElement)
+      ) {
+        e.preventDefault();
+        const items = [
+          ...document.querySelectorAll<HTMLElement>(
+            ".menu > button, .menu > a",
+          ),
+        ];
+        const at = items.findIndex((i) => i === document.activeElement);
+        const from =
+          at < 0 ? items.findIndex((i) => i.querySelector(".check")) : at;
+        const by = e.key === "ArrowDown" ? 1 : -1;
+        const next = from < 0 && by < 0 ? -1 : from + by;
+        items.at(next % items.length)?.focus();
+        return;
+      }
+      if (
         menu ||
         draft ||
         modal ||
-        e.target instanceof HTMLInputElement ||
+        // Radios and checkboxes keep focus after a click but take no text.
+        (e.target instanceof HTMLInputElement &&
+          !["radio", "checkbox"].includes(e.target.type)) ||
         e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLSelectElement
       )
@@ -849,7 +904,12 @@ export function App({
           <span className="trim">{title}</span>
           <Caret closed={closed} />
         </button>
-        {!closed && children}
+        <div
+          className={"section-fold" + (closed ? " closed" : "")}
+          inert={closed}
+        >
+          <div>{children}</div>
+        </div>
       </section>
     );
   }
@@ -860,7 +920,13 @@ export function App({
     .sort((a, b) => a.start.localeCompare(b.start))
     .slice(0, 2);
   const sidebar = (
-    <aside inert={!!setting} aria-hidden={!!setting || undefined}>
+    <aside
+      className={
+        sideLeaving ? "leaving" : sideClosed.current ? "entering" : undefined
+      }
+      inert={!!setting || sideLeaving}
+      aria-hidden={!!setting || sideLeaving || undefined}
+    >
       <div className="brand">
         <button onClick={(e) => popup(e, "Workspace")}>
           <Mark size={18} />
@@ -885,7 +951,7 @@ export function App({
           <ComposeIcon />
         </button>
       </div>
-      <div className="sidebar-content">
+      <div className="sidebar-content" ref={navRef}>
         {nav("Inbox", <InboxIcon />, { count: unread.length })}
         {nav("Reviews", <ReviewsIcon />)}
         {nav("Issues", <FocusIcon />, { id: "My issues", label: "My issues" })}
@@ -971,8 +1037,12 @@ export function App({
       </div>
     </aside>
   );
-  const settingsWindow = setting && (
-    <div className="settings-shade" onClick={leaveSettings}>
+  const settingsWindow = shownSetting && (
+    <div
+      className={"settings-shade" + (settingLeaving ? " leaving" : "")}
+      inert={settingLeaving}
+      onClick={leaveSettings}
+    >
       <section
         role="dialog"
         aria-modal="true"
@@ -982,7 +1052,11 @@ export function App({
         ref={settingsRef}
         onClick={(e) => e.stopPropagation()}
       >
-        <nav className="settings-nav" aria-label="Settings">
+        <nav
+          className="settings-nav"
+          aria-label="Settings"
+          ref={settingsNavRef}
+        >
           <label className="settings-search">
             <Search size={14} />
             <input
@@ -1005,8 +1079,10 @@ export function App({
                   {shown.map(([p, label, Icon]) => (
                     <button
                       key={p}
-                      className={"nav " + (p === setting ? "selected" : "")}
-                      aria-current={p === setting ? "page" : undefined}
+                      className={
+                        "nav " + (p === shownSetting ? "selected" : "")
+                      }
+                      aria-current={p === shownSetting ? "page" : undefined}
                       onClick={() => go(p)}
                     >
                       <Icon size={16} />
@@ -1027,30 +1103,45 @@ export function App({
           >
             <X size={16} />
           </button>
-          {["Labels", "Members"].includes(setting) ? (
+          {["Labels", "Members"].includes(shownSetting) ? (
             <div className="scroll settings-page">
               <div className="settings-column">
                 <div className="op-title">
-                  <h2>{setting === "Labels" ? "Labels" : "Local members"}</h2>
+                  <h2>
+                    {shownSetting === "Labels" ? "Labels" : "Local members"}
+                  </h2>
                   <span className="grow" />
                   <button
                     className="primary"
-                    onClick={() => openRecord(setting as RecordKind)}
+                    onClick={() => openRecord(shownSetting as RecordKind)}
                   >
                     <Plus />
-                    New {setting === "Labels" ? "label" : "member"}
+                    New {shownSetting === "Labels" ? "label" : "member"}
                   </button>
                 </div>
-                <div className="card">{records(setting)}</div>
+                <div className="card">{records(shownSetting)}</div>
               </div>
             </div>
           ) : (
-            renderPage(setting)
+            renderPage(shownSetting)
           )}
         </div>
       </section>
     </div>
   );
+  // Long lists redraw only the rows that changed, so arrows and menus stay
+  // quick. A kept row must reach the current edit through the reference.
+  const editNow = useRef(edit);
+  editNow.current = edit;
+  const drawn = useRef(new Map<number, { from: unknown[]; row: ReactNode }>());
+  function issueRow(i: Issue) {
+    const from = [i, db, board, show, viewer, focus === i.id, drag === i.id];
+    const kept = drawn.current.get(i.id);
+    if (kept?.from.every((v, n) => v === from[n])) return kept.row;
+    const row = renderRow(i);
+    drawn.current.set(i.id, { from, row });
+    return row;
+  }
   function renderRow(i: Issue) {
     function field(f: Field, iconOnly = false, cls = "") {
       return (
@@ -1102,6 +1193,7 @@ export function App({
         key={i.id}
         id={"issue-" + i.id}
         data-id={i.id}
+        data-flip={i.id}
         className={
           "row " +
           (focus === i.id ? "focused " : "") +
@@ -1120,7 +1212,7 @@ export function App({
           e.preventDefault();
           if (!viewer) popup(e, "Actions", i.id);
         }}
-        onClick={() => edit(i)}
+        onClick={() => editNow.current(i)}
       >
         <div className="identity">
           {!board && field("priority", true)}
@@ -1176,6 +1268,7 @@ export function App({
           <div
             className={"group " + (target === "g" + g ? "over" : "")}
             key={g}
+            data-group={g}
             onDragOver={(e) => {
               if (drag) {
                 e.preventDefault();
@@ -1199,7 +1292,7 @@ export function App({
               setDrag(0);
             }}
           >
-            <div className="group-head">
+            <div className="group-head" data-flip={"g" + g}>
               <button
                 className="group-label"
                 onClick={() => setHidden(toggle(hidden, g))}
@@ -1217,7 +1310,7 @@ export function App({
                 <Plus />
               </button>
             </div>
-            {!hidden.includes(g) && rows.map(renderRow)}
+            {!hidden.includes(g) && rows.map(issueRow)}
             {board && !hidden.includes(g) && (
               <button
                 className="add-row"
@@ -1729,10 +1822,19 @@ export function App({
         </>
       );
     return (
-      <div className="shield" onClick={() => setMenu(null)}>
+      <div
+        className={"shield" + (menuLeaving ? " leaving" : "")}
+        inert={menuLeaving}
+        onClick={() => setMenu(null)}
+      >
         <div
-          className="menu"
-          style={{ left: m.x, top: m.y }}
+          // A second level slides in where the first one was.
+          key={m.name + m.field}
+          className={
+            "menu" +
+            (["Choose", "Switch workspace"].includes(m.name) ? " step" : "")
+          }
+          style={{ left: m.x, top: m.y, transformOrigin: m.from }}
           onClick={(e) => e.stopPropagation()}
         >
           {!["Workspace", "More", "Help", "Display"].includes(m.name) && (
@@ -1861,15 +1963,33 @@ export function App({
       renderGroups()
     );
   }
+  const scene = {
+    // A project overview is a different screen; the issue tabs share their rows.
+    place: [page, via, custom, isProject && tab === overview].join("|"),
+    issue: opened?.id ?? 0,
+    spot: isList ? -1 : spot,
+    board,
+    rows: isList
+      ? ""
+      : grouped
+          .map(
+            ({ g, rows }) =>
+              g + ":" + (hidden.includes(g) ? "-" : rows.map((i) => i.id)),
+          )
+          .join("|"),
+  };
   return (
     <div
       className={
         "app " + (viewer ? "viewer " : "") + (team ? "team-active " : "")
       }
     >
-      {side && (
+      {sideShown && (
         <>
-          <div className="side-shield" onClick={() => setSide(false)} />
+          <div
+            className={"side-shield" + (sideLeaving ? " leaving" : "")}
+            onClick={() => setSide(false)}
+          />
           {sidebar}
         </>
       )}
@@ -1878,7 +1998,10 @@ export function App({
         inert={!!setting}
         aria-hidden={!!setting || undefined}
       >
-        <main className={opened && page === "Inbox" ? "split" : ""}>
+        <main
+          ref={mainRef}
+          className={opened && page === "Inbox" ? "split" : ""}
+        >
           <div className="main-pane" hidden={!!opened && page !== "Inbox"}>
             <header>
               <button
@@ -1981,14 +2104,14 @@ export function App({
                       document.querySelector(".scroll")?.scrollTo(0, 0)
                     }
                   >
-                    All projects
+                    <span>All projects</span>
                   </button>
                 </div>
               </div>
             )}
             {!isList && (
               <div className="toolbar">
-                <div className="tabs">
+                <div className="tabs" ref={tabsRef}>
                   {(isProject ? [overview, ...tabOrder] : tabOrder).map((t) => (
                     <button
                       key={t}
@@ -1999,7 +2122,7 @@ export function App({
                         setHidden([]);
                       }}
                     >
-                      {t}
+                      <span>{t}</span>
                     </button>
                   ))}
                   {db.views
@@ -2185,8 +2308,9 @@ export function App({
           </button>
         </div>
       </div>
+      <Stage root={mainRef} scene={scene} />
       {settingsWindow}
-      {menu && popover(menu)}
+      {shownMenu && popover(shownMenu)}
       {modal === "Import CSV" && (
         <ImportDialog
           db={db}
@@ -2257,7 +2381,7 @@ export function App({
             />
             <button onClick={close}>Esc</button>
           </div>
-          <div className="results">
+          <div className="results" ref={resultsRef}>
             {results.map((r, j) => (
               <button
                 id={"hit" + j}
@@ -2336,9 +2460,13 @@ export function App({
           close={close}
         />
       )}
-      {toast && (
-        <div role="status" className="toast">
-          {toast}
+      {shownToast && (
+        <div
+          key={shownToast}
+          role="status"
+          className={"toast" + (toastLeaving ? " leaving" : "")}
+        >
+          {shownToast}
         </div>
       )}
     </div>

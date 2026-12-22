@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Archive,
   ArrowUp,
@@ -22,6 +28,7 @@ import {
 } from "./components";
 import { ExtraProperties } from "./Editors";
 import { GitHubLinks } from "./Integrations";
+import { play } from "./motion";
 
 import {
   blockersOf,
@@ -76,6 +83,18 @@ export function IssuePage({
   const pending = useRef(finish);
   pending.current = title === null ? () => {} : finish;
   useEffect(() => () => pending.current(), []);
+  // Only what arrives while the page is open moves into the feed.
+  const feed = useRef<HTMLDivElement>(null);
+  const known = useRef(item.activity.length);
+  useLayoutEffect(() => {
+    if (item.activity.length > known.current)
+      play(
+        feed.current?.lastElementChild,
+        { opacity: [0, 1], translate: ["0 12px", "0 0"] },
+        { duration: 260 },
+      );
+    known.current = item.activity.length;
+  }, [item.activity.length]);
   const blocks = db.issues.filter(
     (i) => !i.archived && blockersOf(i).includes(String(item.id)),
   );
@@ -281,7 +300,7 @@ export function IssuePage({
             </div>
             <hr />
             <h4>Activity</h4>
-            <div className="feed">
+            <div className="feed" ref={feed}>
               <div className="activity">
                 <Avatar db={db} name={item.creator || db.people[0].name} />
                 <span>

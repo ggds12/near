@@ -1,10 +1,19 @@
+import { useLayoutEffect, useRef } from "react";
+import { pop } from "./motion";
 import { statuses } from "./workspace";
 // Original geometry drawn for NEAR: a ring whose fill shows progress.
 export function Status({ value }: { value: string }) {
   const n = statuses.indexOf(value);
   const fill = [50, 75, 0, 0][n] ?? 100;
+  const icon = useRef<SVGSVGElement>(null);
+  const last = useRef(value);
+  useLayoutEffect(() => {
+    if (last.current !== value) pop(icon.current);
+    last.current = value;
+  }, [value]);
   return (
     <svg
+      ref={icon}
       className={"status s" + n}
       width="14"
       height="14"

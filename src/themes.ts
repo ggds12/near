@@ -38,14 +38,14 @@ const builtIn = [
     id: "dark",
     name: "Dark",
     preview: {
-      "--base": "#09090a",
-      "--bg": "#121213",
-      "--border": "#212224",
-      "--side-selected": "#232325",
-      "--faint": "#565759",
-      "--text": "#e3e4e6",
-      "--accent": "#5e6ad2",
-      "--tint-ink": "#b4a9ff",
+      "--base": "#000000",
+      "--bg": "#0a0a0c",
+      "--border": "#1f1f24",
+      "--side-selected": "#1d1d22",
+      "--faint": "#5b5c66",
+      "--text": "#e6e6ea",
+      "--accent": "#5b67f0",
+      "--tint-ink": "#aab1ff",
     },
   },
   {
@@ -58,7 +58,7 @@ const builtIn = [
       "--side-selected": "#e1e1e3",
       "--faint": "#a3a3a8",
       "--text": "#2f2f31",
-      "--accent": "#5e6ad2",
+      "--accent": "#5b67f0",
       "--tint-ink": "#8a83ef",
     },
   },
@@ -161,7 +161,7 @@ export const themes: {
   })),
 ];
 
-export const accents = ["#5e6ad2", "#1672bf", "#167762", "#ac4a6b", "#a35a18"];
+export const accents = ["#5b67f0", "#1672bf", "#167762", "#ac4a6b", "#a35a18"];
 const prefix = (user: number) => "appearance-" + user;
 const themeKey = (user: number) => "nearTheme-" + user;
 export function savedAccent(user: number) {
@@ -191,10 +191,10 @@ export function applyTheme(user: number) {
   root.dataset.density =
     localStorage.getItem(prefix(user) + "density") || "Comfortable";
   document.body.style.background = "var(--base)";
+  const base = getComputedStyle(root).getPropertyValue("--base");
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute(
-      "content",
-      getComputedStyle(root).getPropertyValue("--base"),
-    );
+    ?.setAttribute("content", base);
+  // index.html paints this first, so opening NEAR never flashes another theme.
+  localStorage.nearBase = base;
 }

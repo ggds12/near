@@ -304,7 +304,7 @@ test("palettes apply at once, survive a reload and give way to Dark", async ({
   await p.goto("/?space=demo#preferences");
   await expect(p.getByRole("radio")).toHaveCount(12);
   await expect(p.getByRole("radio", { name: "Dark" })).toBeChecked();
-  expect(await base()).toBe("#09090a");
+  expect(await base()).toBe("#000000");
   await p.getByRole("radio", { name: "Tide" }).click();
   await expect(html).toHaveAttribute("data-palette", "tide");
   await expect(html).toHaveAttribute("data-theme", "light");
@@ -319,6 +319,6 @@ test("palettes apply at once, survive a reload and give way to Dark", async ({
   await expect(html).toHaveAttribute("data-theme", "dark");
   await p.getByRole("radio", { name: "Dark" }).click();
   await expect(html).toHaveAttribute("data-palette", "dark");
-  expect(await base()).toBe("#09090a");
+  expect(await base()).toBe("#000000");
   await expect(p.getByText("Accent color")).toBeVisible();
 });

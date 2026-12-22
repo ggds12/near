@@ -6,6 +6,10 @@ import WebKit
 final class WebController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let view: WKWebView
     var failed: ((String) -> Void)?
+    var loaded: (() -> Void)?
+    /// Called with the background of the current theme, now and whenever it changes.
+    var tinted: ((NSColor) -> Void)?
+    private var tint: NSKeyValueObservation?
     private var previews: [NSWindow] = []
 
     override init() {
@@ -17,6 +21,13 @@ final class WebController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
         view.uiDelegate = self
         view.allowsBackForwardNavigationGestures = true
         view.setValue(false, forKey: "drawsBackground")
+        // The interface publishes its background in the theme-color tag.
+        tint = view.observe(\.themeColor, options: [.new]) { [weak self] _, _ in
+            MainActor.assumeIsolated {
+                guard let self, let color = self.view.themeColor else { return }
+                self.tinted?(color)
+            }
+        }
     }
 
     func load() { view.load(URLRequest(url: view.url.flatMap { LocalServer.isLocal($0) ? $0 : nil } ?? LocalServer.home)) }
@@ -52,6 +63,10 @@ final class WebController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
         if webView === view, code != NSURLErrorCancelled, code != 102 {
             failed?("The connection to the local NEAR server was lost.")
         }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if webView === view { loaded?() }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }

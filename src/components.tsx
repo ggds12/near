@@ -2,7 +2,14 @@ import { stage } from "./operations";
 import { Status } from "./StatusIcon";
 export { Status };
 import { CycleIcon } from "./Icons";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { fadeCopy } from "./motion";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Box,
   Triangle,
@@ -147,10 +154,18 @@ export function Modal({
   name: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
-    return () => el.close();
+    // The browser picks the first control, which is often the close button.
+    if (document.activeElement?.ariaLabel === "Close")
+      el.querySelector<HTMLElement>(
+        "input:not([type=file], [type=checkbox], :disabled), textarea:not(:disabled)",
+      )?.focus();
+    return () => {
+      fadeCopy(el);
+      el.close();
+    };
   }, []);
   return (
     <dialog

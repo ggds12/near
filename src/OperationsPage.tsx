@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Emoji, Modal, Heading, Status, Priority } from "./components";
 import { useAccess } from "./Accounts";
+import { useGlide } from "./motion";
 import {
   newIssue,
   withBlockers,
@@ -649,6 +650,7 @@ function Customers({ db, edit, update }: Props) {
 function Triage({ db, update, edit, create }: Props) {
   const { viewer } = useAccess();
   const [tab, setTab] = useState("Pending");
+  const tabsRef = useGlide<HTMLDivElement>("[aria-pressed=true]");
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
@@ -705,13 +707,13 @@ function Triage({ db, update, edit, create }: Props) {
         )
       }
     >
-      <div className="op-tabs">
+      <div className="op-tabs" ref={tabsRef}>
         {["Pending", "Open SLAs", "Resolved"].map((t, n) => {
           const Icon = [Inbox, Timer, CircleCheck][n];
           return (
             <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>
               <Icon />
-              {t}
+              <span>{t}</span>
             </button>
           );
         })}

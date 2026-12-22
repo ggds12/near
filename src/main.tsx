@@ -12,6 +12,8 @@ import "./accounts.css";
 import "./operations.css";
 import "./shell.css";
 import "./signin.css";
+import "./depth.css";
+import "./motion.css";
 
 type Snapshot = {
   seen: Record<number, string>;

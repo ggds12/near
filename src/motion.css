@@ -1,0 +1,332 @@
+/* Motion. Scripts in motion.ts handle what depends on the previous screen. */
+:root {
+  --near: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The marker of the current item sits above backgrounds and below content. */
+.tabs,
+.op-tabs,
+.settings-nav,
+.results {
+  isolation: isolate;
+}
+.nav,
+.tabs button,
+.op-tabs button,
+.results button {
+  position: relative;
+}
+:is(.nav, .section-title, .tabs button, .op-tabs button, .results button) > * {
+  position: relative;
+  z-index: 2;
+}
+.nav.selected,
+.nav.selected:hover,
+.tabs .active,
+.op-tabs button[aria-pressed="true"],
+.results .selected {
+  background: none;
+}
+.tabs .active {
+  background: var(--control);
+}
+.nav.selected::before,
+.tabs .active::before,
+.op-tabs button[aria-pressed="true"]::before,
+.results .selected::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: var(--selected);
+}
+.nav.selected::before {
+  background: var(--side-selected);
+}
+.tabs .active::before {
+  background: var(--tab-selected);
+}
+
+/* Rows need a position so a travelling one can pass over the others. */
+.row {
+  position: relative;
+}
+/* Rows out of view cost nothing until they are scrolled to. */
+.list .row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+
+/* A section folds instead of vanishing. */
+.section-fold {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+.section-fold > div {
+  min-width: 0;
+  min-height: 0;
+}
+.section-fold.closed {
+  grid-template-rows: minmax(0, 0fr);
+  visibility: hidden;
+}
+.section-fold.closed > div {
+  overflow: hidden;
+}
+
+/* What is leaving no longer takes clicks. */
+.leaving {
+  pointer-events: none;
+}
+.dialog-exit {
+  position: fixed;
+  z-index: 30;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--text);
+  background: var(--layer);
+  border: 0.5px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: 0 0 0 200vmax #04040975;
+}
+.menu > :is(button, a):focus-visible {
+  outline: 0;
+  background: var(--hover);
+}
+@media (min-width: 801px) {
+  .app:has(aside.leaving) .sidebar-toggle {
+    display: flex;
+  }
+}
+.app:has(aside.leaving) .app-frame {
+  padding-left: 8px;
+}
+@media (max-width: 800px) {
+  .app:has(aside.leaving) .app-frame {
+    padding-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Highlights answer at once and fade behind the pointer. */
+  :is(.nav, .row, .record, .project-row, .home-row, .child, .plan-row),
+  .menu > :is(button, a),
+  .results button {
+    transition:
+      background-color 0.28s ease-out,
+      color 0.16s;
+  }
+  :is(.nav, .row, .record, .project-row, .home-row, .child, .plan-row):hover,
+  .menu > :is(button, a):hover,
+  .results button:hover {
+    transition-duration: 0s;
+  }
+  .tabs button,
+  .op-tabs button {
+    transition: color 0.2s;
+  }
+
+  /* Buttons give a little under the finger. */
+  :is(.primary, .round, .display, .chip, .send, .add-row),
+  .dock button,
+  .issue-bar button {
+    transition:
+      background-color 0.12s,
+      color 0.12s,
+      scale 0.24s var(--near);
+  }
+  :is(.primary, .round, .display, .chip, .send, .add-row):active,
+  .dock button:active,
+  .issue-bar button:active {
+    scale: 0.95;
+    transition-duration: 0.05s;
+  }
+
+  .caret {
+    transition: transform 0.22s var(--near);
+  }
+  .section-fold {
+    transition:
+      grid-template-rows 0.24s var(--near),
+      opacity 0.18s,
+      visibility 0.24s;
+  }
+  .section-fold.closed {
+    opacity: 0;
+  }
+  .section-fold:not(.closed) > div {
+    animation: clip 0.24s;
+  }
+
+  /* Menus grow from the control that opened them. */
+  .menu {
+    animation: near 0.15s var(--near);
+  }
+  .menu.step {
+    animation: step 0.16s var(--near);
+  }
+  .leaving > .menu {
+    animation: far 0.11s ease-in forwards;
+  }
+
+  dialog[open] {
+    animation: near 0.22s var(--near);
+  }
+  dialog.search[open] {
+    animation-duration: 0.15s;
+  }
+  dialog::backdrop {
+    animation: show 0.2s;
+  }
+  .icon-panel:popover-open {
+    animation: near 0.15s var(--near);
+  }
+  .settings-shade {
+    animation: show 0.18s;
+  }
+  .settings-window {
+    animation: near 0.24s var(--near);
+  }
+  .settings-shade.leaving {
+    animation: hide 0.13s ease-in forwards;
+  }
+  .settings-shade.leaving > .settings-window {
+    animation: far 0.13s ease-in forwards;
+  }
+
+  .toast {
+    animation: rise-in 0.28s var(--near);
+  }
+  .toast.leaving {
+    animation: hide 0.15s ease-in forwards;
+  }
+  /* Most saves finish sooner than this, so the note never flashes. */
+  .saving {
+    animation: show 0.15s 0.45s backwards;
+  }
+
+  .app-frame {
+    transition: padding 0.24s var(--near);
+  }
+  aside.entering {
+    animation: side-in 0.24s var(--near);
+  }
+  aside.leaving {
+    animation: side-out 0.2s var(--near) forwards;
+  }
+  .side-shield {
+    animation: show 0.2s;
+  }
+  .side-shield.leaving {
+    animation: hide 0.2s forwards;
+  }
+  .filter-bar {
+    animation: drop-in 0.2s var(--near);
+  }
+  .filter-chip {
+    animation: near 0.18s var(--near);
+  }
+  .summary {
+    animation: panel-in 0.24s var(--near);
+  }
+
+  /* Progress moves to its new value. */
+  .part circle,
+  .status circle {
+    transition: stroke-dasharray 0.45s var(--near);
+  }
+  .bar-column span {
+    transform-origin: bottom;
+    animation: grow 0.5s var(--near) backwards;
+  }
+  .stacked > * {
+    transition: width 0.4s var(--near);
+  }
+  .switch input,
+  .property input[type="checkbox"] {
+    transition: background-color 0.18s;
+  }
+}
+
+@keyframes near {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes far {
+  to {
+    opacity: 0;
+    scale: 0.975;
+  }
+}
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hide {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes step {
+  from {
+    opacity: 0;
+    translate: 10px 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.96;
+  }
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    translate: 18px 0;
+  }
+}
+@keyframes grow {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes clip {
+  from,
+  to {
+    overflow: hidden;
+  }
+}
+@keyframes side-in {
+  from {
+    margin-left: -244px;
+  }
+}
+@keyframes side-out {
+  to {
+    margin-left: -244px;
+  }
+}
+@media (max-width: 800px) {
+  @keyframes side-in {
+    from {
+      translate: -100% 0;
+    }
+  }
+  @keyframes side-out {
+    to {
+      translate: -100% 0;
+    }
+  }
+}

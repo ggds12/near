@@ -1,5 +1,6 @@
 import { stage } from "./operations";
 import { useState } from "react";
+import { useGlide } from "./motion";
 import {
   Pause,
   Play,
@@ -196,6 +197,7 @@ type Props = {
 export function Automations({ db, update, edit, create }: Props) {
   const { viewer } = useAccess();
   const [tab, setTab] = useState("Rules");
+  const tabsRef = useGlide<HTMLDivElement>(".active");
   const [draft, setDraft] = useState<Rule | null>(null);
   const rules = db.rules ?? [];
   const recurring = db.issues
@@ -220,14 +222,14 @@ export function Automations({ db, update, edit, create }: Props) {
   return (
     <div className="scroll planning">
       <div className="plan-tools">
-        <div className="tabs">
+        <div className="tabs" ref={tabsRef}>
           {["Rules", "Recurring", "History"].map((t) => (
             <button
               className={t === tab ? "active" : ""}
               key={t}
               onClick={() => setTab(t)}
             >
-              {t}
+              <span>{t}</span>
             </button>
           ))}
         </div>

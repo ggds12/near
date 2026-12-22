@@ -1,0 +1,259 @@
+/* Surfaces. Grey layers are replaced by black and light: lit edges, a glow
+   behind the workspace, and colour that says which status a group holds. */
+.app {
+  background:
+    radial-gradient(
+      900px 520px at -4% -12%,
+      color-mix(in srgb, var(--accent) var(--aura), transparent),
+      transparent 70%
+    ),
+    var(--base);
+}
+main {
+  position: relative;
+  border-color: var(--border);
+  border-radius: 14px;
+  box-shadow: var(--lift);
+}
+/* The lit edge fades towards the corners, as if the lamp were above. */
+main::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent-ink) 55%, var(--sheen)) 22%,
+    var(--sheen) 60%,
+    transparent
+  );
+}
+header,
+.issue-bar {
+  border-bottom-color: var(--line);
+}
+
+/* Status colours, a little brighter to hold up on black. */
+:root:not([data-theme="light"]) {
+  --going: #ffc53d;
+  --review: #3ecf74;
+  --urgent: #ff8a3d;
+}
+:root[data-theme="light"] {
+  --going: #d99a00;
+  --review: #1f9d49;
+  --urgent: #ee6c1f;
+}
+.s0,
+.status.s0 {
+  color: var(--going);
+}
+.s1,
+.status.s1 {
+  color: var(--review);
+}
+.urgent {
+  background: var(--urgent);
+}
+
+/* Each group is washed with the colour of its status. */
+.group {
+  --tone: var(--dim);
+}
+.group:has(> .group-head .s0) {
+  --tone: var(--going);
+}
+.group:has(> .group-head .s1) {
+  --tone: var(--review);
+}
+.group:has(> .group-head .s4) {
+  --tone: var(--done);
+}
+.list .group-head {
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--tone) 11%, transparent),
+      transparent 58%
+    ),
+    var(--layer);
+  box-shadow: inset 0 0.5px 0 var(--sheen);
+}
+.board .group {
+  border-radius: 12px;
+  background: linear-gradient(
+    color-mix(in srgb, var(--tone) 6%, var(--well)),
+    var(--well) 180px
+  );
+}
+.board .group-head {
+  background: linear-gradient(
+    color-mix(in srgb, var(--tone) 6%, var(--well)),
+    color-mix(in srgb, var(--tone) 4%, var(--well))
+  );
+}
+
+/* Cards */
+.board .row {
+  border-radius: 10px;
+  background: var(--layer);
+  box-shadow:
+    inset 0 0.5px 0 var(--sheen),
+    0 0 0 0.5px var(--outline),
+    var(--lift);
+}
+.kpis button,
+.chart-box,
+.report-table {
+  position: relative;
+  border: 0.5px solid var(--border);
+  border-radius: 12px;
+  background: linear-gradient(var(--layer), var(--bg));
+  box-shadow: inset 0 0.5px 0 var(--sheen);
+}
+.gallery > button {
+  position: relative;
+}
+.kpis strong {
+  font-size: 30px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.bar-column span {
+  background: linear-gradient(
+    var(--series),
+    color-mix(in srgb, var(--series) 45%, transparent)
+  );
+}
+.bar-column span + span {
+  background: linear-gradient(
+    var(--second),
+    color-mix(in srgb, var(--second) 45%, transparent)
+  );
+}
+/* Light on the edge nearest to the pointer. motion.ts sets the position. */
+:is(.board .row, .kpis button, .chart-box, .gallery > button)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: var(--near-by, 0);
+  transition: opacity 0.25s;
+  background: radial-gradient(
+    170px circle at var(--x, 0) var(--y, 0),
+    color-mix(in srgb, var(--accent-ink) 85%, var(--strong)),
+    transparent
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* Current places */
+.nav.selected::before {
+  box-shadow: inset 0 0.5px 0 var(--sheen);
+}
+.tabs .active::before,
+.seg .active {
+  box-shadow:
+    inset 0 0.5px 0 var(--sheen),
+    0 1px 2px #0003;
+}
+
+/* What floats is glass, so the page stays present behind it. */
+.menu,
+.toast,
+.saving,
+.icon-panel,
+dialog,
+.dialog-exit,
+.settings-window {
+  background: color-mix(in srgb, var(--panel) var(--glass), transparent);
+  backdrop-filter: blur(28px) saturate(1.5);
+}
+dialog,
+.dialog-exit,
+.composer,
+.settings-window {
+  --glass: 92%;
+}
+.menu,
+dialog,
+.settings-window {
+  border: 0.5px solid var(--edge);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0.5px 0 var(--sheen),
+    var(--shadow);
+}
+.menu > button,
+.menu a {
+  border-radius: 10px;
+}
+.settings-nav {
+  background: color-mix(in srgb, var(--base) 45%, transparent);
+}
+dialog::backdrop,
+.settings-shade {
+  background: #000000a3;
+}
+.dialog-exit {
+  border-radius: 14px;
+  box-shadow: 0 0 0 200vmax #000000a3;
+}
+:root[data-theme="light"] :is(dialog::backdrop, .settings-shade) {
+  background: #0000004d;
+}
+:root[data-theme="light"] dialog::backdrop {
+  background: #0000004d;
+}
+:root[data-theme="light"] .dialog-exit {
+  box-shadow: 0 0 0 200vmax #0000004d;
+}
+
+/* The one strong action on a screen carries the accent and its light. */
+.primary:not(header .primary) {
+  background: linear-gradient(
+    color-mix(in srgb, var(--accent) 90%, #fff),
+    var(--accent)
+  );
+  box-shadow:
+    inset 0 0.5px 0 #ffffff59,
+    0 4px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* Writing */
+.issue-column .title-input {
+  font-size: 26px;
+  line-height: 34px;
+  letter-spacing: -0.022em;
+}
+.feed .comment-card,
+.new-comment textarea {
+  border-color: var(--outline);
+  border-radius: 12px;
+  box-shadow: inset 0 0.5px 0 var(--sheen);
+}
+.new-comment textarea {
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.new-comment textarea:focus {
+  outline: 0;
+  border-color: color-mix(in srgb, var(--focus) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
+}
+::selection {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+@media (max-width: 800px) {
+  main {
+    border-radius: 0;
+  }
+}
