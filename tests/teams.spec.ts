@@ -94,8 +94,8 @@ test("private teams, live changes, roles and immediate revocation", async ({
     ).toBeVisible();
     await a.keyboard.press("Escape");
     await openTeams(a);
-    a.once("dialog", (dialog) => dialog.accept());
     await button(a, "Remove Ivan").click();
+    await button(a, "Remove").click();
     await expect(b.getByText("Access unavailable")).toBeVisible();
     expect((await b.request.get(path)).status()).toBe(403);
     expect((await b.request.get("/api/github?space=personal")).status()).toBe(
@@ -259,8 +259,8 @@ test("an invitation link works in a tab that already has NEAR open", async ({
     await b.goto("/");
     await b.reload();
     await register(b, "Nuno");
-    b.once("dialog", (d) => d.accept());
     await b.goto(await link());
+    await button(b, "Join team").click();
     await expect(b.locator(".presence")).toContainText("online");
     expect(new URL(b.url()).searchParams.get("team")).toBe(String(team));
   } finally {

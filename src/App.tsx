@@ -1,5 +1,7 @@
 import { Building2, FileStack } from "lucide-react";
 import { Operations } from "./OperationsPage";
+import { ask } from "./Ask";
+import { FieldMenu } from "./FieldMenu";
 import { applyTheme, savedTheme, saveTheme, themes } from "./themes";
 import { defaults, stage, notice } from "./operations";
 import {
@@ -9,6 +11,8 @@ import {
   tidy,
   withLabels,
   endpoint,
+  nextId,
+  removeIssue,
 } from "./workspace";
 import {
   useState,
@@ -35,6 +39,8 @@ import {
   Check,
   Star,
   Archive,
+  Link2,
+  Trash2,
   Users,
   Tags,
   Keyboard,
@@ -238,7 +244,10 @@ const shortcutList = [
 type MenuState = {
   name: string;
   x: number;
-  y: number;
+  // Below the control it hangs from `y`; above, it stands on `bottom`.
+  y?: number;
+  bottom?: number;
+  room?: number;
   // Where the menu grows from, relative to its own corner.
   from?: string;
   id?: number;
@@ -514,20 +523,24 @@ export function App({
   }
   function popup(e: MouseEvent, name: string, id?: number, field?: Field) {
     e.stopPropagation();
-    const r = e.currentTarget.getBoundingClientRect();
-    const height = Math.min(390, innerHeight - 16);
+    const box = e.currentTarget.getBoundingClientRect();
+    // The right button opens the menu at the pointer.
+    const r =
+      e.type === "contextmenu" && e.clientX
+        ? new DOMRect(e.clientX, e.clientY, 0, 0)
+        : box;
     const x = Math.max(8, Math.min(r.left, innerWidth - 266));
-    const y =
-      r.bottom + height < innerHeight
-        ? r.bottom + 5
-        : Math.max(8, Math.min(r.top - height, innerHeight - height - 8));
+    const below = innerHeight - r.bottom - 13,
+      above = r.top - 13;
+    const up = below < 340 && above > below;
     setMenu({
       name,
       id,
       field,
       x,
-      y,
-      from: `${r.left + Math.min(r.width, 236) / 2 - x}px ${r.top + r.height / 2 - y}px`,
+      ...(up ? { bottom: innerHeight - r.top + 5 } : { y: r.bottom + 5 }),
+      room: Math.min(420, up ? above : below),
+      from: `${r.left + Math.min(r.width, 236) / 2 - x}px ${up ? "100%" : "0"}`,
     });
   }
   function edit(i: Issue) {
@@ -547,7 +560,7 @@ export function App({
   }
   function create(values: Partial<Issue> = {}) {
     if (viewer) return;
-    const i = newIssue(Math.max(0, ...db.issues.map((j) => j.id)) + 1);
+    const i = newIssue(nextId(db));
     i.status = db.policy?.initial ?? i.status;
     if (tab === "Backlog") i.status = "Backlog";
     if (isProject) i.project = name;
@@ -620,6 +633,27 @@ export function App({
         go("Issues");
     }
     return true;
+  }
+  async function discard(i: Issue) {
+    const requests = db.requests?.filter((r) => r.issue === i.id).length ?? 0;
+    const below = db.issues.filter((j) => j.parent === String(i.id)).length;
+    const yes = await ask({
+      title: "Delete NEA-" + i.id + "?",
+      text:
+        "“" +
+        i.title +
+        "” will be deleted for everyone, with its comments and files" +
+        (requests ? " and linked customer requests" : "") +
+        ". This cannot be undone." +
+        (below ? " Its sub-issues will stay." : ""),
+      action: "Delete issue",
+      danger: true,
+    });
+    if (!yes) return;
+    sessionStorage.removeItem("comment-" + endpoint + "-" + i.id);
+    if (openId === i.id) closeIssue();
+    update(removeIssue(db, i.id));
+    notify("NEA-" + i.id + " deleted");
   }
   function search(cmd = false) {
     setQuery("");
@@ -1557,8 +1591,15 @@ export function App({
               {page === "Views" ? (
                 <button
                   aria-label="Remove view"
-                  onClick={() => {
-                    if (confirm("Remove this saved view?"))
+                  onClick={async () => {
+                    if (
+                      await ask({
+                        title: "Remove “" + n + "”?",
+                        text: "The issues in this view will stay.",
+                        action: "Remove view",
+                        danger: true,
+                      })
+                    )
                       update({
                         ...db,
                         views: db.views.filter((v) => v.name !== n),
@@ -1755,14 +1796,26 @@ export function App({
     else if (m.name === "Actions" && issue)
       content = (
         <>
-          {choice("Open issue", <ArrowUpRight />, () => edit(issue))}
+          {openId !== issue.id &&
+            choice("Open issue", <ArrowUpRight />, () => edit(issue))}
+          {(["status", "priority", "assignee", "label", "due"] as Field[]).map(
+            (f) => (
+              <button key={f} onClick={() => sub(f)}>
+                <Value db={db} field={f} value={issue[f]} iconOnly />
+                <span className="trim">{fieldTitle[f]}</span>
+                <span className="grow" />
+                <Caret closed />
+              </button>
+            ),
+          )}
+          <hr />
           {choice("Create sub-issue", <Plus />, () =>
             create({ parent: String(issue.id), project: issue.project }),
           )}
           {choice("Duplicate", <Copy />, () =>
             create({
               ...issue,
-              id: Math.max(...db.issues.map((i) => i.id)) + 1,
+              id: nextId(db),
               created: today(),
               archived: false,
               title: issue.title + " (copy)",
@@ -1776,41 +1829,58 @@ export function App({
               activity: [],
             }),
           )}
+          {choice("Copy link", <Link2 />, async () => {
+            try {
+              await navigator.clipboard.writeText(
+                location.origin +
+                  location.pathname +
+                  location.search +
+                  "#issue-" +
+                  issue.id,
+              );
+              notify("Link copied");
+            } catch {
+              notify("Could not copy the link");
+            }
+          })}
+          <hr />
           {choice(issue.archived ? "Restore" : "Archive", <Archive />, () =>
             save({ ...issue, archived: !issue.archived }),
           )}
+          <button
+            className="danger"
+            onClick={() => {
+              setMenu(null);
+              void discard(issue);
+            }}
+          >
+            <Trash2 />
+            <span className="trim">Delete…</span>
+          </button>
         </>
       );
     else if (m.field) {
       const f = m.field;
       content = (
-        <>
-          {f === "due" && (
-            <input
-              aria-label="Due date"
-              type="date"
-              value={issue?.due || ""}
-              onChange={(e) => {
-                if (issue) save({ ...issue, due: e.target.value });
-              }}
-            />
-          )}
-          {[
-            ...optionsFor(db, f),
-            ...(["priority", "status"].includes(f) ? [] : [""]),
-          ].map((v) =>
-            choice(
-              f === "status" ? stage(db, v) : v || "None",
-              <Value db={db} field={f} value={v} iconOnly />,
-              () => (issue ? save(choose(issue, f, v)) : addFilter(f, v)),
-              issue
-                ? f === "label" && v
-                  ? labelsOf(issue).includes(v)
-                  : issue[f] === v
-                : filter[f] === v,
-            ),
-          )}
-        </>
+        <FieldMenu
+          db={db}
+          field={f}
+          me={me}
+          due={issue?.due}
+          title={issue ? undefined : "Filter by " + fieldTitle[f] + "…"}
+          chosen={(v) =>
+            issue
+              ? f === "label" && v
+                ? labelsOf(issue).includes(v)
+                : issue[f] === v
+              : filter[f] === v
+          }
+          pick={(v) => {
+            if (!issue) return addFilter(f, v);
+            // Several labels can be ticked in one visit.
+            if (save(choose(issue, f, v)) && f === "label" && v) setMenu(m);
+          }}
+        />
       );
     } else
       content = (
@@ -1839,12 +1909,21 @@ export function App({
             "menu" +
             (["Choose", "Switch workspace"].includes(m.name) ? " step" : "")
           }
-          style={{ left: m.x, top: m.y, transformOrigin: m.from }}
+          style={{
+            left: m.x,
+            top: m.y,
+            bottom: m.bottom,
+            maxHeight: m.room,
+            transformOrigin: m.from,
+          }}
           onClick={(e) => e.stopPropagation()}
         >
-          {!["Workspace", "More", "Help", "Display"].includes(m.name) && (
-            <small>{m.field ? fieldTitle[m.field] : m.name}</small>
-          )}
+          {!["Workspace", "More", "Help", "Display", "Actions"].includes(
+            m.name,
+          ) &&
+            (!m.field || m.field === "due") && (
+              <small>{m.field ? fieldTitle[m.field] : m.name}</small>
+            )}
           {content}
         </div>
       </div>
@@ -2269,6 +2348,7 @@ export function App({
               item={opened}
               save={save}
               close={closeIssue}
+              remove={() => void discard(opened)}
               open={edit}
               create={create}
               position={
@@ -2339,7 +2419,7 @@ export function App({
           again={(i) => {
             setDraft({
               ...i,
-              id: Math.max(i.id, ...db.issues.map((j) => j.id)) + 1,
+              id: Math.max(i.id + 1, nextId(db)),
               title: "",
               description: "",
               files: undefined,

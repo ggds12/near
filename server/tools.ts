@@ -9,6 +9,7 @@ import {
   withBlockers,
   today,
   newIssue,
+  nextId,
 } from "../src/workspace.ts";
 
 export type Space = {
@@ -288,14 +289,10 @@ export function nearTools(
     },
     ({ workspace, revision, ...values }) =>
       edit(workspace, revision, (data) => {
-        const item = apply(
-          data,
-          newIssue(data.issues.reduce((max, i) => Math.max(i.id, max), 0) + 1),
-          {
-            ...values,
-            status: values.status ?? data.policy?.initial ?? "Todo",
-          },
-        );
+        const item = apply(data, newIssue(nextId(data)), {
+          ...values,
+          status: values.status ?? data.policy?.initial ?? "Todo",
+        });
         item.activity.push({ date: today(), text: "Created via MCP" });
         data.issues.unshift(item);
         return item;

@@ -66,7 +66,8 @@ export function Avatar({ db, name }: { db: Workspace; name: string }) {
       className="avatar"
     />
   ) : user ? (
-    <span className="initials">{name.substring(0, 1)}</span>
+    // Drawn by the style sheet, so the letter never joins the name as text.
+    <span className="initials" data-letter={name.substring(0, 1)} />
   ) : (
     <CircleUserRound size={19} className="muted" />
   );
@@ -204,6 +205,12 @@ export function Heading({
     </div>
   );
 }
+export const nothing: Partial<Record<Field, string>> = {
+  assignee: "No assignee",
+  label: "No label",
+  project: "No project",
+  cycle: "No cycle",
+};
 export function optionsFor(db: Workspace, f: Field, issue?: Issue) {
   switch (f) {
     case "status":
@@ -251,6 +258,7 @@ export function DateField({
           {...rest}
           aria-label={label}
           type="date"
+          data-empty={draft ? undefined : "Set date"}
           value={draft}
           onChange={(e) => {
             const next = e.target.value;
@@ -264,6 +272,9 @@ export function DateField({
     </label>
   );
 }
+// Where the browser lets a page draw the list, options carry their icon.
+// Elsewhere the icon would turn into stray text.
+const drawn = !!globalThis.CSS?.supports?.("appearance", "base-select");
 const placeholder: Partial<Record<Field, string>> = {
   priority: "Set priority",
   assignee: "Assign",
@@ -271,6 +282,37 @@ const placeholder: Partial<Record<Field, string>> = {
   project: "Add to project",
   cycle: "Add to cycle",
 };
+function Option({
+  db,
+  f,
+  value,
+  text,
+}: {
+  db: Workspace;
+  f: Field;
+  value: string;
+  text: string;
+}) {
+  const issue = ["parent", "blockedBy"].includes(f)
+    ? db.issues.find((i) => String(i.id) === value)
+    : undefined;
+  return (
+    <option value={value}>
+      {drawn ? (
+        <>
+          {issue ? (
+            <Status value={issue.status} />
+          ) : (
+            <Value db={db} field={f} value={value} iconOnly />
+          )}
+          <span className="trim">{text}</span>
+        </>
+      ) : (
+        text
+      )}
+    </option>
+  );
+}
 // An issue can hold several labels and blockers. The main select edits the first.
 export function Extras({
   db,
@@ -319,9 +361,7 @@ export function Extras({
         {optionsFor(db, f, issue)
           .filter((v) => !now.includes(v))
           .map((v) => (
-            <option key={v} value={v}>
-              {title(v)}
-            </option>
+            <Option key={v} db={db} f={f} value={v} text={title(v)} />
           ))}
       </select>
     </div>
@@ -346,6 +386,7 @@ export function Property({
           <input
             aria-label="Due date"
             type="date"
+            data-empty={issue.due ? undefined : "Due date"}
             value={issue.due}
             onChange={(e) => change(e.target.value)}
           />
@@ -367,19 +408,25 @@ export function Property({
               onChange={(e) => change(e.target.value)}
             >
               {!["status", "priority"].includes(f) && (
-                <option value="">None</option>
+                <Option db={db} f={f} value="" text={nothing[f] ?? "None"} />
               )}
               {optionsFor(db, f, issue).map((v) => (
-                <option key={v} value={v}>
-                  {["parent", "blockedBy"].includes(f)
-                    ? "NEA-" +
-                      v +
-                      " " +
-                      db.issues.find((i) => String(i.id) === v)?.title
-                    : f === "status"
-                      ? stage(db, v)
-                      : v}
-                </option>
+                <Option
+                  key={v}
+                  db={db}
+                  f={f}
+                  value={v}
+                  text={
+                    ["parent", "blockedBy"].includes(f)
+                      ? "NEA-" +
+                        v +
+                        " " +
+                        db.issues.find((i) => String(i.id) === v)?.title
+                      : f === "status"
+                        ? stage(db, v)
+                        : v
+                  }
+                />
               ))}
             </select>
           </>

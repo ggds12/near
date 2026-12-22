@@ -1,4 +1,5 @@
 import { stage } from "./operations";
+import { ask } from "./Ask";
 import { useState } from "react";
 import {
   CalendarDays,
@@ -399,8 +400,14 @@ export function Insights({ db, report, edit, update }: Props) {
             {selected && (
               <button
                 type="button"
-                onClick={() => {
-                  if (confirm("Delete this saved " + kind + "?")) {
+                onClick={async () => {
+                  if (
+                    await ask({
+                      title: "Delete this saved " + kind + "?",
+                      action: "Delete " + kind,
+                      danger: true,
+                    })
+                  ) {
                     update({
                       ...db,
                       presets: (db.presets ?? []).filter(

@@ -57,6 +57,7 @@ Com o Node.js 26 instalado, execute `npm ci` e depois `npm run desktop`. O coman
 - O menu **NEAR**, no topo, abre **Preferences…**, **Workspace settings** e **Invite and manage members**, troca de espaço e encerra a sessão. As configurações (**Settings** neste guia) abrem em uma janela sobre a página. Feche com **×**, **Esc** ou um clique fora. O tema fica em **Preferences**.
 - Uma tarefa abre em página própria, com propriedades à direita. As alterações são salvas na hora. Título e descrição são salvos ao sair do campo. **J** e **K** passam para a próxima e a anterior, e **Esc** fecha. O botão de link copia o endereço da tarefa. Em **Inbox**, a tarefa abre ao lado da lista.
 - Em **Home** da equipe e em **Overview** de um projeto, clique no ícone para enviar uma foto ou logo, ou escolher um emoji. A imagem é reduzida no navegador e aparece na barra lateral de todos. **Viewer** não pode alterar.
+- Clique com o botão direito em uma tarefa, ou em **⋯** na página dela, para mudar propriedades, arquivar ou excluir. **Archive** guarda a tarefa e permite restaurar. **Delete…** apaga a tarefa, os comentários e os anexos para todos, sem volta. O número dela não é usado de novo.
 - Um comentário não enviado fica guardado na aba até você enviar ou fechar a aba.
 - Em **Settings → Profile**, altere foto e nome. O nome é atualizado nas tarefas, comentários, regras e painéis das suas equipes. Menções antigas mantêm o texto original. Em **Security & access**, troque a senha e encerre outras sessões.
 

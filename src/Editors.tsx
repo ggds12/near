@@ -14,6 +14,7 @@ import {
 import { LinkEditor, validLinks } from "./LinkEditor";
 import { DateField, Modal, Heading, Property, TeamIcon } from "./components";
 import { IconPicker } from "./IconPicker";
+import { ask } from "./Ask";
 
 import { frequencies, nextDate, type Frequency } from "./planning";
 import { useAccess } from "./Accounts";
@@ -164,11 +165,17 @@ export function IssueEditor({
     if (another) again(i);
     else close();
   }
-  function cancel() {
+  async function cancel() {
     if (
       (JSON.stringify(item) === JSON.stringify(draft) &&
         upload.files === item.files) ||
-      confirm("Discard this draft?")
+      (await ask({
+        title: "Discard this draft?",
+        text: "What you wrote will be lost.",
+        action: "Discard",
+        cancel: "Keep editing",
+        danger: true,
+      }))
     )
       close();
   }

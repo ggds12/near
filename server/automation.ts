@@ -16,6 +16,7 @@ import {
   closed,
   today,
   newIssue,
+  nextId,
   type Workspace,
   type Issue,
 } from "../src/workspace.ts";
@@ -126,7 +127,7 @@ export function applyRules(before: Workspace, db: Workspace, now = today()) {
   }
 }
 export function createOccurrences(db: Workspace, now: string) {
-  let lastId = db.issues.reduce((high, i) => Math.max(i.id, high), 0);
+  let lastId = nextId(db) - 1;
   const copies: Issue[] = [];
   for (const issue of db.issues) {
     if (issue.archived || !issue.repeat || issue.status === "Canceled")

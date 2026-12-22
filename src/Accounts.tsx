@@ -9,6 +9,7 @@ import {
   teamId,
   teamUrl,
 } from "./access";
+import { ask } from "./Ask";
 import { Heading, Modal, TeamIcon } from "./components";
 
 export const Access = createContext<{
@@ -163,13 +164,14 @@ export function Teams() {
                       disabled={busy}
                       aria-label={"Remove " + m.name}
                       title="Remove from team"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          confirm(
-                            "Remove " +
-                              m.name +
-                              " from this team? Their issues will be unassigned.",
-                          )
+                          await ask({
+                            title: "Remove " + m.name + " from this team?",
+                            text: "Their issues will stay, without an assignee.",
+                            action: "Remove",
+                            danger: true,
+                          })
                         )
                           void run("remove", { member: m.id });
                       }}

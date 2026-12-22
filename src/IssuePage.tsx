@@ -55,6 +55,7 @@ export function IssuePage({
   step,
   actions,
   lead,
+  remove,
 }: {
   db: Workspace;
   item: Issue;
@@ -66,6 +67,7 @@ export function IssuePage({
   step?: (by: number) => void;
   actions: ReactNode;
   lead: ReactNode;
+  remove: () => void;
 }) {
   const { viewer, team, session } = useAccess();
   const key = "comment-" + endpoint + "-" + item.id;
@@ -224,9 +226,14 @@ export function IssuePage({
                 This issue is archived
                 <span className="grow" />
                 {!viewer && (
-                  <button onClick={() => commit({ archived: false })}>
-                    Restore
-                  </button>
+                  <>
+                    <button onClick={() => commit({ archived: false })}>
+                      Restore
+                    </button>
+                    <button className="danger" onClick={remove}>
+                      Delete…
+                    </button>
+                  </>
                 )}
               </div>
             )}

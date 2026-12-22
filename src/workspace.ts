@@ -111,6 +111,8 @@ export type Workspace = {
   policy?: Policy;
   rules?: Rule[];
   presets?: Preset[];
+  /** The highest number of a deleted issue. Numbers are never used again. */
+  lastIssue?: number;
   issues: Issue[];
   projects: {
     name: string;
@@ -353,6 +355,41 @@ export function withBlockers(i: Issue, ids: string[]): Issue {
   const [blockedBy = "", ...rest] = new Set(ids.filter(Boolean));
   return { ...i, blockedBy, otherBlockers: rest.length ? rest : undefined };
 }
+export const nextId = (db: Workspace) =>
+  db.issues.reduce((high, i) => Math.max(high, i.id), db.lastIssue ?? 0) + 1;
+/** Clears what pointed to issues that no longer exist. */
+export function forget(db: Workspace, gone: number[]): Workspace {
+  if (!gone.length) return db;
+  const ids = new Set(gone.map(String));
+  const points = (i: Issue) =>
+    ids.has(i.parent) ||
+    ids.has(i.duplicateOf ?? "") ||
+    blockersOf(i).some((b) => ids.has(b));
+  return {
+    ...db,
+    lastIssue: Math.max(db.lastIssue ?? 0, ...gone),
+    issues: db.issues.map((i) =>
+      points(i)
+        ? {
+            ...withBlockers(
+              i,
+              blockersOf(i).filter((b) => !ids.has(b)),
+            ),
+            parent: ids.has(i.parent) ? "" : i.parent,
+            duplicateOf: ids.has(i.duplicateOf ?? "")
+              ? undefined
+              : i.duplicateOf,
+          }
+        : i,
+    ),
+    read: db.read.filter((id) => !ids.has(String(id))),
+    ...(db.requests && {
+      requests: db.requests.filter((r) => !ids.has(String(r.issue))),
+    }),
+  };
+}
+export const removeIssue = (db: Workspace, id: number) =>
+  forget({ ...db, issues: db.issues.filter((i) => i.id !== id) }, [id]);
 // Keep the first value filled, drop repeats and milestones of other projects.
 export function tidy(db: Workspace, item: Issue): Issue {
   const i = withBlockers(withLabels(item, labelsOf(item)), blockersOf(item));

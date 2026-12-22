@@ -11,6 +11,7 @@ import {
   Check,
 } from "lucide-react";
 import { endpoint, personal, type Issue } from "./workspace";
+import { ask } from "./Ask";
 
 import { useAccess } from "./Accounts";
 import { Channels } from "./Channels";
@@ -62,9 +63,12 @@ export function Integrations() {
   async function run(action: string) {
     if (
       action === "disconnect" &&
-      !confirm(
-        "Stop syncing and remove GitHub links? Your issues, activity and statuses will stay.",
-      )
+      !(await ask({
+        title: "Disconnect GitHub?",
+        text: "Syncing will stop and the GitHub links will be removed. Your issues, activity and statuses will stay.",
+        action: "Disconnect",
+        danger: true,
+      }))
     )
       return;
     setBusy(true);

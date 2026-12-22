@@ -63,10 +63,10 @@ test("a closing menu gives the pointer back and arrows choose inside it", async 
   await button(p, "Status for NEA-147").click();
   // The first arrow starts from the current value, In Progress.
   await p.keyboard.press("ArrowDown");
-  await expect(p.locator(".menu button:focus")).toHaveText("In Review");
+  await expect(p.locator(".menu .active .trim")).toHaveText("In Review");
   await p.keyboard.press("ArrowUp");
   await p.keyboard.press("ArrowUp");
-  await expect(p.locator(".menu button:focus")).toHaveText("Canceled");
+  await expect(p.locator(".menu .active .trim")).toHaveText("Canceled");
   await p.keyboard.press("ArrowUp");
   await p.keyboard.press("Enter");
   await expect(p.locator('.group[data-group="Done"] #issue-147')).toBeVisible();

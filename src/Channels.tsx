@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Hash } from "lucide-react";
 import { useAccess } from "./Accounts";
+import { ask } from "./Ask";
 import { endpoint } from "./workspace";
 
 const api = endpoint.replace("workspace", "channels");
@@ -96,8 +97,15 @@ export function Channels() {
                 <div className="connector-actions">
                   <button
                     disabled={busy}
-                    onClick={() => {
-                      if (confirm("Remove the saved " + provider + " webhook?"))
+                    onClick={async () => {
+                      if (
+                        await ask({
+                          title: "Disconnect " + provider + "?",
+                          text: "The saved webhook will be removed.",
+                          action: "Disconnect",
+                          danger: true,
+                        })
+                      )
                         void call({ provider, action: "disconnect" });
                     }}
                   >

@@ -2,6 +2,7 @@ import Papa from "papaparse";
 import {
   hasLoop,
   newIssue,
+  nextId,
   withBlockers,
   withLabels,
   blockersOf,
@@ -145,7 +146,7 @@ export function planImport(db: Workspace, source: Source, choices: Choices) {
     .filter((r) => !known.has(r.id))
     .map((r) => ({ r, created: day(r.created) }))
     .sort((a, b) => a.created.localeCompare(b.created));
-  let id = Math.max(0, ...db.issues.map((i) => i.id));
+  let id = nextId(db) - 1;
   for (const { r } of fresh) known.set(r.id, ++id);
 
   const before = {

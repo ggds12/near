@@ -1,4 +1,5 @@
 import { stage } from "./operations";
+import { ask } from "./Ask";
 import { useState } from "react";
 import { useGlide } from "./motion";
 import {
@@ -296,11 +297,14 @@ export function Automations({ db, update, edit, create }: Props) {
                     </button>
                     <button
                       aria-label={"Delete " + r.name}
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          confirm(
-                            "Delete this rule? Previous changes will remain.",
-                          )
+                          await ask({
+                            title: "Delete “" + r.name + "”?",
+                            text: "What the rule already changed will stay.",
+                            action: "Delete rule",
+                            danger: true,
+                          })
                         )
                           update({
                             ...db,

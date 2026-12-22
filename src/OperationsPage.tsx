@@ -28,6 +28,7 @@ import {
   dateLabel,
   type Issue,
   type Workspace,
+  nextId,
 } from "./workspace";
 import {
   defaults,
@@ -38,6 +39,7 @@ import {
 } from "./operations";
 import { Gallery } from "./Gallery";
 import { Writing } from "./Writing";
+import { ask } from "./Ask";
 
 type Props = {
   db: Workspace;
@@ -46,8 +48,6 @@ type Props = {
   create: (values: Partial<Issue>) => void;
   openDocument: (name: string) => void;
 };
-const nextId = (db: Workspace) =>
-  1 + Math.max(0, ...db.issues.map((i) => i.id));
 function Sheet({
   title,
   close,
@@ -270,8 +270,15 @@ function Templates({ db, create, update, openDocument }: Props) {
               </button>
               <button
                 aria-label={"Delete " + t.name}
-                onClick={() => {
-                  if (confirm("Delete this template?"))
+                onClick={async () => {
+                  if (
+                    await ask({
+                      title: "Delete “" + t.name + "”?",
+                      text: "Issues and documents made from it will stay.",
+                      action: "Delete template",
+                      danger: true,
+                    })
+                  )
                     update({
                       ...db,
                       templates: templates.filter((v) => v.id !== t.id),
@@ -506,11 +513,14 @@ function Customers({ db, edit, update }: Props) {
                   </button>
                   <button
                     aria-label={"Delete " + c.name}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        confirm(
-                          "Delete customer and request links? Issues will be kept.",
-                        )
+                        await ask({
+                          title: "Delete “" + c.name + "”?",
+                          text: "Their requests will be deleted too. Linked issues will stay.",
+                          action: "Delete customer",
+                          danger: true,
+                        })
                       )
                         update({
                           ...db,
@@ -546,11 +556,14 @@ function Customers({ db, edit, update }: Props) {
                   {!viewer && (
                     <button
                       aria-label="Remove request"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          confirm(
-                            "Remove this request? The issue will be kept.",
-                          )
+                          await ask({
+                            title: "Remove this request?",
+                            text: "The issue will stay.",
+                            action: "Remove request",
+                            danger: true,
+                          })
                         )
                           update({
                             ...db,

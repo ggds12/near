@@ -183,11 +183,11 @@ export function teamWrite(
     if (JSON.stringify(data.people) !== JSON.stringify(orig.people))
       throw new ApiError(403, "Manage accounts through team settings.");
     const ids = new Set(data.issues.map((i) => i.id));
-    if (
-      ids.size !== data.issues.length ||
-      orig.issues.some((i) => !ids.has(i.id))
-    )
-      throw new ApiError(400, "Archive issues instead of deleting them.");
+    if (ids.size !== data.issues.length)
+      throw new ApiError(400, "Duplicate issue number.");
+    // People delete issues one by one. More at once is a broken client.
+    if (orig.issues.filter((i) => !ids.has(i.id)).length > 1)
+      throw new ApiError(400, "Delete one issue at a time.");
     const prior = new Map(orig.issues.map((i) => [i.id, i]));
     for (const item of data.issues) {
       const old = prior.get(item.id);

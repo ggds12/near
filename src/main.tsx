@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +15,7 @@ import {
   teamUrl,
 } from "./access";
 import { App } from "./App";
+import { ask, Asker } from "./Ask";
 import { applyTheme } from "./themes";
 import "./style.css";
 import "./accounts.css";
@@ -22,6 +24,7 @@ import "./shell.css";
 import "./signin.css";
 import "./depth.css";
 import "./motion.css";
+import "./controls.css";
 
 type Snapshot = {
   seen: Record<number, string>;
@@ -65,6 +68,20 @@ function equal(a: unknown, b: unknown): boolean {
 }
 // Rebase independent edits only. Shared changes to the same issue require review.
 function rebase(base: Workspace, local: Workspace, remote: Workspace) {
+  const kept = new Set(local.issues.map((i) => i.id));
+  const gone = base.issues.filter((i) => !kept.has(i.id));
+  for (const item of gone) {
+    const now = remote.issues.find((i) => i.id === item.id);
+    if (now && !equal(now, item)) return;
+  }
+  if (gone.length) {
+    const without = (db: Workspace) => ({
+      ...db,
+      issues: db.issues.filter((i) => !gone.some((g) => g.id === i.id)),
+    });
+    base = without(base);
+    remote = without(remote);
+  }
   if (
     base.issues.length !== local.issues.length ||
     local.issues.some((v, j) => v.id !== base.issues[j].id)
@@ -75,7 +92,8 @@ function rebase(base: Workspace, local: Workspace, remote: Workspace) {
     ...base,
     ...local,
   }) as (keyof Workspace)[]) {
-    if (equal(base[field], local[field])) continue;
+    // The server decides which numbers are taken.
+    if (field === "lastIssue" || equal(base[field], local[field])) continue;
     if (field !== "issues") {
       if (!equal(base[field], remote[field])) return;
       Object.assign(merged, { [field]: local[field] });
@@ -247,6 +265,7 @@ function Root({ initial, session }: { initial: Snapshot; session: Session }) {
   }
   return (
     <Access.Provider value={{ session, team, online, viewer, connected }}>
+      <Asker />
       <App db={db} update={update} seen={seen} setSeen={setSeen} />
       {error ? (
         <div className="error">
@@ -279,7 +298,16 @@ async function boot() {
   const code = inviteCode();
   if (code) {
     history.replaceState(null, "", location.pathname + location.search);
-    if (confirm("Join this team as " + session.user.name + "?"))
+    // The question needs its window on the page first.
+    flushSync(() => root.render(<Asker />));
+    if (
+      await ask({
+        title: "Join this team?",
+        text: "You will join as " + session.user.name + ".",
+        action: "Join team",
+        cancel: "Not now",
+      })
+    )
       try {
         const { team } = await post(
           "teams",
@@ -289,7 +317,12 @@ async function boot() {
         location.replace(teamUrl(team));
         return;
       } catch (e) {
-        alert(e instanceof Error ? e.message : "Could not join the team.");
+        await ask({
+          title: "Could not join the team",
+          text: e instanceof Error ? e.message : undefined,
+          action: "Continue",
+          cancel: "Close",
+        });
       }
   }
   const start = session.cloud && landing(session);

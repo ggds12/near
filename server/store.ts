@@ -7,7 +7,12 @@ import { applyRules } from "./automation.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, chmodSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type Workspace, emptyWorkspace, demo } from "../src/workspace.ts";
+import {
+  type Workspace,
+  emptyWorkspace,
+  demo,
+  forget,
+} from "../src/workspace.ts";
 
 export const PERSONAL = 2;
 export const dataDir = (root: string) =>
@@ -58,6 +63,16 @@ export function write(
     throw new Error(
       "Workspace changed. Read the latest revision before saving.",
     );
+  // Deleting keeps the number taken and leaves no link to a missing issue.
+  const kept = new Set(data.issues.map((i) => i.id));
+  data.lastIssue = previous.data.lastIssue;
+  Object.assign(
+    data,
+    forget(
+      data,
+      previous.data.issues.flatMap((i) => (kept.has(i.id) ? [] : i.id)),
+    ),
+  );
   if (!quiet) applyRules(previous.data, data, now);
   applyService(previous.data, data);
   linkFiles(db, id, data, user);
