@@ -151,8 +151,13 @@ before(async () => {
     server!.once("exit", () => fail(new Error("Server stopped")));
   });
 });
-after(() => {
-  server?.kill();
+after(async () => {
+  // Windows cannot remove a database that the server still has open.
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const closed = new Promise((ok) => server!.once("exit", ok));
+    server.kill();
+    await closed;
+  }
   rmSync(folder, { recursive: true, force: true });
 });
 
