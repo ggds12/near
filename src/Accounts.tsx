@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { Check, Copy, LogOut, Plus, Users, X, UserPlus } from "lucide-react";
 import {
   post,
+  inviteLink,
   type Session,
   type Team,
   type TeamInfo,
@@ -33,6 +34,7 @@ function RoleOptions() {
     <>
       <option value="viewer">Viewer</option>
       <option value="editor">Editor</option>
+      <option value="owner">Owner</option>
     </>
   );
 }
@@ -72,7 +74,7 @@ export function Teams() {
         return;
       }
       setCopied(false);
-      setCode(result.code || "");
+      setCode(result.code ? inviteLink(result.code) : "");
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please try again.");
@@ -145,7 +147,7 @@ export function Teams() {
                   <i className="dot online-dot" title="Online" />
                 )}
                 <span className="grow" />
-                {owner && m.role !== "owner" ? (
+                {owner && m.id !== session.user.id ? (
                   <>
                     <select
                       disabled={busy}
@@ -209,7 +211,7 @@ export function Teams() {
                   <>
                     <div className="invite-copy">
                       <input
-                        aria-label="Invitation code"
+                        aria-label="Invitation link"
                         readOnly
                         value={code}
                         onFocus={(e) => e.target.select()}
@@ -220,7 +222,7 @@ export function Teams() {
                             await navigator.clipboard.writeText(code);
                             setCopied(true);
                           } catch {
-                            setError("Select and copy the code manually.");
+                            setError("Select and copy the link manually.");
                           }
                         }}
                       >
@@ -229,7 +231,7 @@ export function Teams() {
                       </button>
                     </div>
                     <small>
-                      Share this code privately. It is shown once, works once
+                      Share this link privately. It is shown once, works once
                       and expires in 24 hours. No email was sent.
                     </small>
                   </>
@@ -265,7 +267,7 @@ export function Teams() {
             <h3>{page === "join" ? "Join a team" : "Create a private team"}</h3>
             <p>
               {page === "join"
-                ? "Enter the code from the team owner on this computer."
+                ? "Enter the code or link you received from the team owner."
                 : "Only invited accounts can access this team. Your personal issues and integrations stay separate."}
             </p>
             {page === "join" ? (
@@ -273,7 +275,7 @@ export function Teams() {
                 required
                 autoFocus
                 aria-label="Invitation code"
-                placeholder="Invitation code"
+                placeholder="Invitation code or link"
                 name="code"
                 autoComplete="off"
               />

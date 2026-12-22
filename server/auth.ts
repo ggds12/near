@@ -5,6 +5,12 @@ import { z } from "zod";
 import { transaction, PERSONAL } from "./store.ts";
 import { emptyWorkspace, demo } from "../src/workspace.ts";
 import type { User, Team, Session } from "../src/access.ts";
+import { cloud } from "./config.ts";
+import { admission, codeDigest, setupInvites } from "./invites.ts";
+import { clientAddress, limiter } from "./limits.ts";
+import { rename } from "./profile.ts";
+import { joinTeam } from "./teams.ts";
+import { setupTokens } from "./tokens.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -31,10 +37,12 @@ export function setupAccounts(db: DatabaseSync) {
     );
     CREATE TABLE IF NOT EXISTS invites(
       id INTEGER PRIMARY KEY AUTOINCREMENT,team INTEGER NOT NULL REFERENCES teams(id),
-      role TEXT NOT NULL CHECK(role IN ('editor','viewer')),digest TEXT UNIQUE NOT NULL,expires INTEGER NOT NULL
+      role TEXT NOT NULL CHECK(role IN ('owner','editor','viewer')),digest TEXT UNIQUE NOT NULL,expires INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS avatars(account INTEGER PRIMARY KEY REFERENCES accounts(id),version TEXT NOT NULL,data BLOB NOT NULL);
     CREATE INDEX IF NOT EXISTS sessionExpiry ON sessions(expires);`);
+  setupInvites(db);
+  setupTokens(db);
 }
 export function token() {
   return randomBytes(32).toString("base64url");
@@ -72,7 +80,9 @@ export const displayName = z
   .regex(/^[^\p{Cc}\p{Cf}]+$/u);
 const register = credentials.extend({ name: displayName });
 const cookieName = (req: IncomingMessage) =>
-  "near_session_" + req.headers.host?.split(":").at(-1);
+  cloud
+    ? "__Host-near_session"
+    : "near_session_" + req.headers.host?.split(":").at(-1);
 export function sessionKey(req: IncomingMessage) {
   const prefix = cookieName(req) + "=";
   const secret = req.headers.cookie
@@ -110,6 +120,7 @@ export function session(db: DatabaseSync, user: Account): Session {
       primary: user.personal === PERSONAL,
     },
     teams,
+    cloud,
   };
 }
 export function firstRun(db: DatabaseSync) {
@@ -124,7 +135,9 @@ export function allocate(db: DatabaseSync, data: unknown) {
 }
 
 export function authentication(db: DatabaseSync) {
-  const failures = new Map<string, number[]>();
+  // By address and email, so a stranger cannot lock someone else out.
+  const failures = limiter(6, 60000);
+  const visitors = limiter(30, 15 * 60000);
   let busy = 0;
   return async (
     req: IncomingMessage,
@@ -138,7 +151,9 @@ export function authentication(db: DatabaseSync) {
         cookieName(req) +
           "=" +
           secret +
-          "; HttpOnly; SameSite=Strict; Path=/api; Max-Age=" +
+          "; HttpOnly; SameSite=Strict; " +
+          (cloud ? "Secure; Path=/" : "Path=/api") +
+          "; Max-Age=" +
           seconds,
       );
     }
@@ -152,13 +167,20 @@ export function authentication(db: DatabaseSync) {
       throw new ApiError(400, "Invalid action.");
     const { email, password } = credentials.parse(body);
     const name = signup ? register.parse(body).name : "";
-    const attempts = (failures.get(email) ?? []).filter(
-      (t) => Date.now() - t < 60000,
-    );
-    if (busy >= 2 || attempts.length >= 6)
-      throw new ApiError(429, "Too many attempts. Try again in a minute.");
-    if (failures.size > 1000) failures.clear();
-    failures.set(email, [...attempts, Date.now()]);
+    const address = clientAddress(req);
+    const attempt = address + " " + email;
+    if (
+      busy >= 2 ||
+      failures.blocked(attempt) ||
+      (cloud && visitors.blocked(address))
+    )
+      throw new ApiError(429, "Too many attempts. Try again later.");
+    failures.add(attempt);
+    visitors.add(address);
+    // Refuse strangers before spending time and memory on their password.
+    const invited = signup && (cloud || !!body.code);
+    const code = invited ? codeDigest(body.code) : "";
+    if (invited) admission(db, code);
     const stored = db
       .prepare("SELECT id,salt,verifier FROM accounts WHERE email=?")
       .get(email) as { id: number; salt: string; verifier: string } | undefined;
@@ -178,7 +200,23 @@ export function authentication(db: DatabaseSync) {
     const secret = token();
     const result = transaction(db, () => {
       let id = stored?.id;
-      if (signup) {
+      const entry = invited ? admission(db, code) : undefined;
+      if (entry?.account) {
+        id = entry.account;
+        if (stored && stored.id !== id)
+          throw new ApiError(409, "Email already registered. Sign in instead.");
+        db.prepare(
+          "UPDATE accounts SET email=?,salt=?,verifier=? WHERE id=?",
+        ).run(email, salt, hash.toString("hex"), id);
+        for (const table of ["claims", "sessions", "tokens"])
+          db.prepare(`DELETE FROM ${table} WHERE account=?`).run(id);
+        const owner = db
+          .prepare(
+            "SELECT id,name,email,personal,demo FROM accounts WHERE id=?",
+          )
+          .get(id) as Account;
+        rename(db, owner, name);
+      } else if (signup) {
         if (db.prepare("SELECT 1 FROM accounts WHERE email=?").get(email))
           throw new ApiError(409, "Email already registered. Sign in instead.");
         const first = firstRun(db);
@@ -192,6 +230,8 @@ export function authentication(db: DatabaseSync) {
             .run(name, email, salt, hash.toString("hex"), personal, demoId)
             .lastInsertRowid,
         );
+        if (entry?.team)
+          joinTeam(db, { id, name, email, personal, demo: demoId }, code);
       }
       db.prepare("DELETE FROM sessions WHERE digest=? OR expires<=?").run(
         key,
@@ -204,7 +244,7 @@ export function authentication(db: DatabaseSync) {
       );
       return session(db, account(db, digest(secret))!);
     });
-    failures.delete(email);
+    failures.clear(attempt);
     setCookie(secret, (7 * day) / 1000);
     return result;
   };

@@ -2,6 +2,7 @@ import { setupLog, recordRevision } from "./audit.ts";
 import { setupChannels, enqueue } from "./channels.ts";
 import { applyService } from "./operations.ts";
 import { setupFiles, linkFiles } from "./files.ts";
+import { setupRepos } from "./github.ts";
 import { applyRules } from "./automation.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, chmodSync } from "node:fs";
@@ -9,8 +10,10 @@ import { dirname, join } from "node:path";
 import { type Workspace, emptyWorkspace, demo } from "../src/workspace.ts";
 
 export const PERSONAL = 2;
+export const dataDir = (root: string) =>
+  process.env.NEAR_DATA || join(root, ".near");
 export function openStore(root: string, memory = false) {
-  const path = join(root, ".near", "workspace.sqlite");
+  const path = join(dataDir(root), "workspace.sqlite");
   if (!memory) {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     chmodSync(dirname(path), 0o700);
@@ -19,8 +22,8 @@ export function openStore(root: string, memory = false) {
   if (!memory) chmodSync(path, 0o600);
   db.exec(`PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS workspace(id INTEGER PRIMARY KEY,rev INTEGER NOT NULL,content TEXT NOT NULL);
-    INSERT OR IGNORE INTO workspace VALUES(1,0,'null'),(2,0,'null');
-    CREATE TABLE IF NOT EXISTS github(id INTEGER PRIMARY KEY CHECK(id=1), repo TEXT NOT NULL, synced TEXT NOT NULL, snapshot TEXT NOT NULL, account TEXT NOT NULL);`);
+    INSERT OR IGNORE INTO workspace VALUES(1,0,'null'),(2,0,'null');`);
+  setupRepos(db);
   setupFiles(db);
   setupLog(db);
   setupChannels(db);

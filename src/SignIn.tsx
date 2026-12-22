@@ -7,7 +7,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { LockKeyhole } from "lucide-react";
-import { post } from "./access";
+import { inviteCode, post } from "./access";
 import type { AuthScene } from "./AuthScene";
 import { Mark } from "./Mark";
 import { emailTail, maskEmail, maskName, validEmail } from "./masks";
@@ -88,8 +88,9 @@ function Tick({ on }: { on: boolean }) {
   );
 }
 
-export function SignIn({ first }: { first: boolean }) {
-  const [signup, setSignup] = useState(first);
+export function SignIn({ first, cloud }: { first: boolean; cloud: boolean }) {
+  const [code, setCode] = useState(inviteCode);
+  const [signup, setSignup] = useState(first || !!code);
   const [error, setError] = useState<{ text: string; at?: string }>();
   const [stage, setStage] = useState<"idle" | "busy" | "done">("idle");
   const [shown, setShown] = useState(false);
@@ -117,7 +118,7 @@ export function SignIn({ first }: { first: boolean }) {
       });
     // A fine pointer means a keyboard is at hand; phones would open theirs.
     if (matchMedia("(pointer: fine)").matches)
-      document.getElementById(first ? "auth-name" : "auth-email")?.focus();
+      document.getElementById(signup ? "auth-name" : "auth-email")?.focus();
     return () => {
       gone = true;
       scene.current?.dispose();
@@ -161,7 +162,10 @@ export function SignIn({ first }: { first: boolean }) {
       email: maskEmail(String(data.get("email"))),
       password: String(data.get("password")),
       ...(signup && { name: maskName(String(data.get("name"))).trim() }),
+      ...(signup && code.trim() && { code: code.trim() }),
     };
+    if (signup && cloud && !code.trim())
+      return fail("Enter your invitation code.", "auth-code");
     if (signup && !values.name) return fail("Enter your name.", "auth-name");
     if (!validEmail(values.email))
       return fail("Enter a valid email address.", "auth-email");
@@ -185,6 +189,8 @@ export function SignIn({ first }: { first: boolean }) {
     } catch {
       // Private windows may refuse storage; only the entrance is lost.
     }
+    // A new account has used its invitation. An existing one still has to join.
+    if (signup) history.replaceState(null, "", "/");
     location.reload();
   }
   const caption =
@@ -226,8 +232,12 @@ export function SignIn({ first }: { first: boolean }) {
           {first
             ? "The first account on this computer owns the existing personal workspace, GitHub connection and local MCP access."
             : signup
-              ? "Create a private workspace on this computer."
-              : "Sign in to your local workspace."}
+              ? cloud
+                ? "You need an invitation to join this NEAR."
+                : "Create a private workspace on this computer."
+              : cloud
+                ? "Sign in to your workspace."
+                : "Sign in to your local workspace."}
         </p>
         <form
           noValidate
@@ -268,6 +278,31 @@ export function SignIn({ first }: { first: boolean }) {
               </Field>
             </div>
           </div>
+          {cloud && (
+            <div className="fold" data-open={signup} inert={!signup}>
+              <div>
+                <Field
+                  id="auth-code"
+                  label="Invitation"
+                  bad={error?.at === "auth-code"}
+                >
+                  <input
+                    id="auth-code"
+                    disabled={!signup}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="Invitation code or link"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    aria-invalid={error?.at === "auth-code"}
+                  />
+                  <Tick on={code.trim().length > 20} />
+                </Field>
+              </div>
+            </div>
+          )}
           <Field id="auth-email" label="Email" bad={error?.at === "auth-email"}>
             <input
               id="auth-email"
@@ -425,7 +460,10 @@ export function SignIn({ first }: { first: boolean }) {
           </button>
         )}
         <small>
-          <LockKeyhole size={12} /> Stored locally on this computer
+          <LockKeyhole size={12} />{" "}
+          {cloud
+            ? "Private, by invitation only"
+            : "Stored locally on this computer"}
         </small>
       </div>
       <div className="bar" />

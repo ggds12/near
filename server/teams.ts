@@ -1,4 +1,5 @@
 import { record } from "./audit.ts";
+import { admission, codeDigest } from "./invites.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import type { Team, Member, TeamInfo } from "../src/access.ts";
@@ -14,7 +15,7 @@ import {
 } from "./auth.ts";
 import { read, write, transaction } from "./store.ts";
 
-const role = z.enum(["editor", "viewer"]);
+const role = z.enum(["owner", "editor", "viewer"]);
 const id = z.number().int().positive();
 export function membership(db: DatabaseSync, team: number, user: number) {
   return db
@@ -55,6 +56,30 @@ function syncPeople(db: DatabaseSync, team: number, actor: string) {
       item.assignee = "";
   write(db, team, rev, data, undefined, undefined, actor);
 }
+/** Runs inside the caller's transaction. */
+export function joinTeam(db: DatabaseSync, user: Account, hash: string) {
+  const { team, role } = admission(db, hash);
+  if (!team || !role) throw new ApiError(404, "Invalid invitation.");
+  if (membership(db, team, user.id))
+    throw new ApiError(409, "You are already a member.");
+  if (
+    roster(db, team).some(
+      (p) => p.name.toLowerCase() === user.name.toLowerCase(),
+    )
+  )
+    throw new ApiError(
+      409,
+      "A member with this display name is already on this team.",
+    );
+  db.prepare("INSERT INTO memberships(team,account,role) VALUES(?,?,?)").run(
+    team,
+    user.id,
+    role,
+  );
+  db.prepare("DELETE FROM invites WHERE digest=?").run(hash);
+  syncPeople(db, team, user.name);
+  return team;
+}
 export function teamAction(
   db: DatabaseSync,
   user: Account,
@@ -81,30 +106,14 @@ export function teamAction(
       return { team };
     }
     if (action === "join") {
-      const hash = digest(z.string().trim().max(128).parse(body.code));
-      const invite = db
-        .prepare("SELECT team,role FROM invites WHERE digest=? AND expires>?")
-        .get(hash, Date.now()) as { team: number; role: string } | undefined;
-      if (!invite)
-        throw new ApiError(404, "Invalid, expired or already used invitation.");
-      const { team } = invite;
-      if (membership(db, team, user.id))
-        throw new ApiError(409, "You are already a member.");
-      if (
-        roster(db, team).some(
-          (p) => p.name.toLowerCase() === user.name.toLowerCase(),
-        )
-      )
+      const hash = codeDigest(body.code);
+      const invite = admission(db, hash);
+      if (invite.account)
         throw new ApiError(
           409,
-          "A member with this display name is already on this team.",
+          "This invitation creates an account. Sign out to use it.",
         );
-      db.prepare(
-        "INSERT INTO memberships(team,account,role) VALUES(?,?,?)",
-      ).run(team, user.id, invite.role);
-      db.prepare("DELETE FROM invites WHERE digest=?").run(hash);
-      syncPeople(db, team, user.name);
-      return { team };
+      return { team: joinTeam(db, user, hash) };
     }
     const team = id.parse(body.team);
     if (membership(db, team, user.id)?.role !== "owner")

@@ -13,3 +13,4 @@ desktop/app/out
 *.key
 *.p12
 *.log
+deploy/data

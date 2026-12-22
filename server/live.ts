@@ -3,6 +3,12 @@ import type { DatabaseSync } from "node:sqlite";
 import { account } from "./auth.ts";
 import { membership } from "./teams.ts";
 
+// Some proxies hold small writes until enough bytes arrive (Vertra Cloud does).
+// NEAR_LIVE_PADDING follows every event with an SSE comment of that many bytes.
+const size = Number(process.env.NEAR_LIVE_PADDING) || 0;
+const padding = size > 0 ? ":" + " ".repeat(size) + "\n\n" : "";
+const send = (res: ServerResponse, text: string) => res.write(text + padding);
+
 type Peer = {
   key: string;
   user: number;
@@ -48,7 +54,7 @@ export function liveUpdates(db: DatabaseSync) {
         role: p.team ? membership(db, p.workspace, p.user)?.role : "owner",
       });
       if (state !== p.last) {
-        p.res.write("data: " + state + "\n\n");
+        send(p.res, "data: " + state + "\n\n");
         p.last = state;
       }
     }
@@ -56,7 +62,7 @@ export function liveUpdates(db: DatabaseSync) {
   // Other local processes (including the MCP server) write directly to SQLite.
   const timer = setInterval(publish, 1500);
   const heartbeat = setInterval(() => {
-    for (const peer of peers) peer.res.write(": keep-alive\n\n");
+    for (const peer of peers) send(peer.res, ": keep-alive\n\n");
   }, 15000);
   function connect(peer: Peer) {
     peer.res.writeHead(200, {
@@ -64,7 +70,7 @@ export function liveUpdates(db: DatabaseSync) {
       "Cache-Control": "no-store",
       "X-Accel-Buffering": "no",
     });
-    peer.res.write("retry: 2500\n\n");
+    send(peer.res, "retry: 2500\n\n");
     peers.add(peer);
     peer.res.once("close", () => {
       if (peers.delete(peer)) publish();
@@ -84,7 +90,7 @@ export function liveUpdates(db: DatabaseSync) {
   ) {
     for (const p of peers)
       if (p.workspace === workspace && p.user === user)
-        p.res.write("event: inbox\ndata: " + JSON.stringify(seen) + "\n\n");
+        send(p.res, "event: inbox\ndata: " + JSON.stringify(seen) + "\n\n");
   }
   return { publish, connect, close, inbox };
 }

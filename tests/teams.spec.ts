@@ -47,7 +47,9 @@ test("private teams, live changes, roles and immediate revocation", async ({
     expect((await b.request.get(path)).status()).toBe(403);
     await openTeams(a);
     await button(a, "Create invite").click();
-    const code = await a.getByLabel("Invitation code").inputValue();
+    const code = (await a.getByLabel("Invitation link").inputValue()).split(
+      "#invite=",
+    )[1];
     await button(a, "Close settings").click();
     await openTeams(b);
     await button(b, "Join team").click();
@@ -226,5 +228,42 @@ test("revoked invitations, disjoint edits and protected membership history", asy
     ).toBe(403);
   } finally {
     await peer.close();
+  }
+});
+
+test("an invitation link works in a tab that already has NEAR open", async ({
+  page: a,
+  browser,
+}) => {
+  const guest = await browser.newContext({ baseURL: origin });
+  const b = await guest.newPage();
+  try {
+    await register(a, "Marta");
+    const { team } = await (
+      await api(a.request, "create", { name: "Open tab" })
+    ).json();
+    const link = async () =>
+      "/#invite=" +
+      (await (await api(a.request, "invite", { team, role: "editor" })).json())
+        .code;
+    // Signed out: the sign-in screen turns into the sign-up of the invitation.
+    await b.goto("/");
+    await expect(
+      b.getByRole("heading", { name: "Welcome back" }),
+    ).toBeVisible();
+    await b.goto(await link());
+    await expect(
+      b.getByRole("heading", { name: "Create your account" }),
+    ).toBeVisible();
+    // Signed in: it asks before joining the team.
+    await b.goto("/");
+    await b.reload();
+    await register(b, "Nuno");
+    b.once("dialog", (d) => d.accept());
+    await b.goto(await link());
+    await expect(b.locator(".presence")).toContainText("online");
+    expect(new URL(b.url()).searchParams.get("team")).toBe(String(team));
+  } finally {
+    await guest.close();
   }
 });

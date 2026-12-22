@@ -18,15 +18,20 @@ import { membership, teamInfo, teamAction } from "./teams.ts";
 import { teamRead, teamWrite } from "./teamData.ts";
 import { liveUpdates } from "./live.ts";
 import type { ViteDevServer } from "vite";
-import { openStore, read, write, PERSONAL } from "./store.ts";
+import { openStore, dataDir, read, write, PERSONAL } from "./store.ts";
 import {
   applySnapshot,
   connection,
+  connections,
   disconnect,
   fetchRepo,
   validRepo,
 } from "./github.ts";
+import { join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { dailyBackup } from "./backup.ts";
+import { cloud, originFor, trustedHost } from "./config.ts";
+import { listTokens, tokenAction } from "./tokens.ts";
 
 async function body(req: IncomingMessage, limit: number) {
   let raw = "";
@@ -55,34 +60,47 @@ export function createApi(root: string) {
   const auth = authentication(db);
   const profile = profiles(db);
   const live = liveUpdates(db);
-  let syncing = false,
-    stopped = false,
-    failure = "";
-  async function sync(repo: string) {
-    if (syncing || stopped) return;
-    syncing = true;
+  const syncing = new Set<number>(),
+    failures = new Map<number, string>();
+  let stopped = false;
+  async function sync(space: number, repo: string) {
+    if (syncing.has(space) || stopped) return;
+    syncing.add(space);
     try {
       const snap = await fetchRepo(repo);
       if (!stopped) {
-        applySnapshot(db, snap);
+        applySnapshot(db, snap, space);
         live.publish();
       }
-      failure = "";
+      failures.delete(space);
     } catch (e) {
-      failure = e instanceof Error ? e.message : "Sync failed";
+      failures.set(space, e instanceof Error ? e.message : "Sync failed");
     } finally {
-      syncing = false;
+      syncing.delete(space);
     }
   }
   function tick() {
     if (stopped || test) return;
-    const current = connection(db);
-    if (current) void sync(current.repo);
+    for (const { space, repo } of connections(db)) void sync(space, repo);
+  }
+  let copying = false;
+  async function backup() {
+    if (copying || stopped || test || !cloud) return;
+    copying = true;
+    try {
+      await dailyBackup(db, join(dataDir(root), "backups"));
+    } catch (e) {
+      console.error("NEAR could not save the daily backup.", e);
+    } finally {
+      copying = false;
+    }
   }
   function recurring() {
     if (!stopped && runSchedules(db)) live.publish();
   }
-  const helper = assistant(() => (test ? undefined : localModel(root)));
+  const helper = assistant(() =>
+    test || cloud ? undefined : localModel(root),
+  );
   let posting = false;
   const courier = setInterval(async () => {
     if (posting || stopped || test) return;
@@ -99,8 +117,11 @@ export function createApi(root: string) {
   const scheduler = setInterval(recurring, 60000);
   recurring();
   const timer = setInterval(tick, 120000);
+  const keeper = setInterval(backup, 3600000);
+  void backup();
   function stop() {
     stopped = true;
+    clearInterval(keeper);
     clearInterval(timer);
     clearInterval(scheduler);
     clearInterval(courier);
@@ -114,18 +135,10 @@ export function createApi(root: string) {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     const host = req.headers.host ?? "";
-    if (
-      !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host) ||
-      req.headers["sec-fetch-site"] === "cross-site"
-    )
+    if (!trustedHost(host) || req.headers["sec-fetch-site"] === "cross-site")
       return send(403);
     const url = new URL(req.url || "/", "http://localhost");
 
-    const info = () => ({
-      connection: connection(db),
-      syncing,
-      error: failure,
-    });
     try {
       const path = url.pathname;
       const key = sessionKey(req);
@@ -133,7 +146,7 @@ export function createApi(root: string) {
       const isGet = req.method === "GET";
       if (
         !isGet &&
-        (req.headers.origin !== "http://" + host ||
+        (req.headers.origin !== originFor(host) ||
           req.headers["content-type"] !==
             (uploading ? "application/octet-stream" : "application/json"))
       )
@@ -162,7 +175,9 @@ export function createApi(root: string) {
       if (isGet && path === "/session")
         return send(
           200,
-          user ? session(db, user) : { user: null, first: firstRun(db) },
+          user
+            ? session(db, user)
+            : { user: null, first: !cloud && firstRun(db), cloud },
         );
       if (!user) return send(401, { error: "Sign in to continue." });
       if (
@@ -189,6 +204,10 @@ export function createApi(root: string) {
         live.publish();
         return send(200, result);
       }
+      if (path === "/tokens" && cloud) {
+        if (isGet) return send(200, { tokens: listTokens(db, user) });
+        return send(200, tokenAction(db, user, input));
+      }
       const teamId = Number(url.searchParams.get("team"));
       const team = teamId ? membership(db, teamId, user.id) : undefined;
       if (url.searchParams.has("team") && !team)
@@ -197,6 +216,15 @@ export function createApi(root: string) {
       const fictional = !team && url.searchParams.get("space") === "demo";
       if (fictional && !test) return send(404, { error: "Not found." });
       const id = team?.id ?? (fictional ? user.demo : user.personal);
+      // GitHub uses one key for the whole server. Only the original account may
+      // choose what it reads; owners of a team can refresh or disconnect it.
+      const primary = user.personal === PERSONAL;
+      const github = team ? true : primary && id === PERSONAL;
+      const info = () => ({
+        connection: connection(db, id),
+        syncing: syncing.has(id),
+        error: failures.get(id) ?? "",
+      });
       if (path === "/inbox" && req.method === "POST") {
         const current = team ? teamRead(db, id, user.id) : read(db, id);
         const seen = acknowledge(
@@ -301,8 +329,7 @@ export function createApi(root: string) {
             ),
           });
         }
-        if (url.pathname === "/github" && id === PERSONAL)
-          return send(200, info());
+        if (url.pathname === "/github" && github) return send(200, info());
         return send(404);
       }
       if (url.pathname === "/workspace" && req.method === "PUT") {
@@ -338,25 +365,27 @@ export function createApi(root: string) {
           return send(String(e).includes("size limit") ? 413 : 409);
         }
       }
-      if (
-        url.pathname !== "/github" ||
-        id !== PERSONAL ||
-        req.method !== "POST"
-      )
+      if (url.pathname !== "/github" || !github || req.method !== "POST")
         return send(404);
-      if (syncing)
+      if (team && team.role !== "owner")
+        return send(403, { error: "Only a team owner can manage GitHub." });
+      if (syncing.has(id))
         return send(409, {
           error: "A sync is running. Try again in a moment.",
         });
       const { action, repo } = input;
-      const current = connection(db);
+      const current = connection(db, id);
       if (action === "disconnect") {
-        disconnect(db);
+        disconnect(db, id);
         live.publish();
-        failure = "";
+        failures.delete(id);
         return send(200, info());
       }
       if (action !== "sync" && action !== "connect") return send(400);
+      if (action === "connect" && !primary)
+        return send(403, {
+          error: "Only the original NEAR account can connect a repository.",
+        });
       if (action === "connect" && current)
         return send(409, { error: "Disconnect the current repository first." });
       const target = action === "sync" ? current?.repo : repo;
@@ -364,8 +393,8 @@ export function createApi(root: string) {
         return send(400, { error: "Enter a repository as owner/name." });
       if (test)
         return send(403, { error: "External connections disabled in tests." });
-      await sync(target);
-      if (!stopped) send(failure ? 502 : 200, info());
+      await sync(id, target);
+      if (!stopped) send(failures.has(id) ? 502 : 200, info());
     } catch (e) {
       if (e instanceof ApiError) return send(e.status, { error: e.message });
       send(400, { error: "Invalid request." });

@@ -56,7 +56,7 @@ function refresh(db: DatabaseSync, user: Account, name: string) {
     write(db, team, rev, data, undefined, undefined, name, true);
   }
 }
-function rename(db: DatabaseSync, user: Account, value: unknown) {
+export function rename(db: DatabaseSync, user: Account, value: unknown) {
   const name = displayName.parse(value);
   if (name === user.name) return;
   for (const team of teamsOf(db, user.id))

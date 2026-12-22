@@ -1,6 +1,18 @@
 # NEAR
 
-Aplicativo local de gestão de projetos inspirado no Linear. A interface está em inglês. O código, a marca e os dados do NEAR são independentes da conta do Linear.
+Aplicativo de gestão de projetos inspirado no Linear. Roda neste computador ou em um servidor próprio, para uma equipe. A interface está em inglês. O código, a marca e os dados do NEAR são independentes da conta do Linear.
+
+## Usar na nuvem
+
+Com `NEAR_ORIGIN` definido, `node server/main.ts` serve a interface, a API e o MCP em uma só porta, atrás de um proxy com HTTPS. O guia de instalação, migração, contas e backup está em [deploy/README.md](deploy/README.md). O que muda em relação à versão local:
+
+- Só entra quem recebeu um convite. Há limite de tentativas de login.
+- O trabalho fica em equipes, e o NEAR abre a última usada.
+- Cada pessoa cria chaves de acesso para os próprios agentes em **Settings → Integrations**. Elas seguem as permissões da pessoa.
+- O GitHub é conectado pela conta original, em cada equipe, com um token de leitura do servidor.
+- O servidor faz uma cópia diária do banco. O **Agent** não está disponível, porque usa o modelo da Apple.
+
+O restante deste guia descreve a versão local.
 
 ## Instalar o app
 
@@ -57,15 +69,15 @@ A senha é protegida com scrypt e sal individual. A sessão usa um cookie HttpOn
 ### Compartilhar uma equipe neste Mac
 
 1. Abra **Teams & access → Create team** e escolha um nome. A equipe começa vazia. Os projetos pessoais continuam privados.
-2. Na equipe, abra **Teams & access → Members**. Escolha **Viewer** ou **Editor** e use **Create invite**. Copie o código para entregá-lo em particular. Ele aparece uma vez, vale por 24 horas e só funciona para uma adesão. Até lá, o dono pode invalidá-lo com **Revoke**.
-3. Em outro perfil do navegador ou janela privada, abra o mesmo endereço local, crie uma conta com nome de exibição diferente e use **Teams & access → Join team**. Quem tiver o código pode usá-lo. Não envie o código em canais públicos.
+2. Na equipe, abra **Teams & access → Members**. Escolha **Viewer**, **Editor** ou **Owner** e use **Create invite**. Copie o link para entregá-lo em particular. Ele aparece uma vez, vale por 24 horas e só funciona para uma adesão. Até lá, o dono pode invalidá-lo com **Revoke**.
+3. Em outro perfil do navegador ou janela privada, abra o mesmo endereço local, abra o link e crie uma conta com nome de exibição diferente. Quem já tem conta também pode colar o link em **Teams & access → Join team**. Quem tiver o link pode usá-lo. Não o envie em canais públicos.
 4. Para mudar a permissão ou remover um integrante, use **Members**. A remoção encerra o acesso à equipe e deixa sem responsável as tarefas atribuídas à pessoa. O histórico permanece.
 
-| Permissão | Acesso                                                                          |
-| --------- | ------------------------------------------------------------------------------- |
-| Owner     | Gerencia convites, permissões, workflow e metas de SLA. Pode editar o conteúdo. |
-| Editor    | Pode criar, comentar, editar e arquivar tarefas e gerenciar conteúdo da equipe. |
-| Viewer    | Pode ler, pesquisar e exportar o conteúdo da equipe.                            |
+| Permissão | Acesso                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------ |
+| Owner     | Gerencia convites, permissões, workflow e metas de SLA. Pode editar o conteúdo e remover outros donos. |
+| Editor    | Pode criar, comentar, editar e arquivar tarefas e gerenciar conteúdo da equipe.                        |
+| Viewer    | Pode ler, pesquisar e exportar o conteúdo da equipe.                                                   |
 
 A equipe usa uma lista própria de membros. Os perfis criados por **Settings → Local members** no espaço pessoal servem apenas para organizar tarefas e não dão acesso a ninguém.
 
@@ -73,7 +85,7 @@ A equipe usa uma lista própria de membros. Os perfis criados por **Settings →
 
 O indicador de presença conta as contas conectadas à equipe. A API avisa o navegador por eventos do servidor (SSE) quando há uma nova revisão. Alterações externas aparecem ao fechar o formulário ou menu aberto. Edições em tarefas diferentes podem ser conciliadas automaticamente. Se duas pessoas alterarem a mesma tarefa simultaneamente, a segunda gravação pode exigir revisão. Exporte a cópia pendente antes de recarregar. Não há edição simultânea de texto caractere por caractere.
 
-O servidor local aceita sessões distintas no mesmo Mac. Não está disponível pela rede nem na internet. Para uso remoto seria necessário implantar um serviço com HTTPS e revisar autenticação, isolamento do banco e autorização dos conectores.
+O servidor local aceita sessões distintas no mesmo Mac. Não está disponível pela rede nem na internet. Para uso remoto, veja [Usar na nuvem](#usar-na-nuvem).
 
 ## Primeiro projeto
 
@@ -203,18 +215,18 @@ Para outro cliente MCP, configure o executável do Node e passe o caminho absolu
 
 O SQLite fica em `.near/workspace.sqlite`, fora do Git. Para fazer um backup completo, pare o servidor e copie o arquivo. **Settings → Import & export → Export** gera um JSON do espaço aberto com os metadados dos anexos. Os arquivos e os registros individuais de leitura ficam no SQLite. A interface ainda não importa JSON.
 
-Cada tarefa admite uma etiqueta e um bloqueador. A API local grava o espaço inteiro por revisão e rejeita gravações desatualizadas. Em caso de conflito, exporte a cópia pendente antes de recarregar. O limite por gravação é de 4 milhões de caracteres. Mantenha o servidor restrito ao computador.
+Cada tarefa admite uma etiqueta e um bloqueador. A API local grava o espaço inteiro por revisão e rejeita gravações desatualizadas. Em caso de conflito, exporte a cópia pendente antes de recarregar. O limite por gravação é de 4 milhões de caracteres. Mantenha o servidor local (`npm start`) restrito ao computador.
 
-Ainda faltam hospedagem para colaboração remota, aplicativo para celular, notificações por e-mail, comandos pelo Slack ou Discord e outros conectores. A estrutura e a densidade da interface seguem o Linear. O nome, o logotipo, os textos e os ícones são do NEAR ou da biblioteca aberta Lucide. As medidas e as cores do tema escuro foram conferidas no aplicativo do Linear em 18/12/2026. O tema claro é aproximado. O símbolo do NEAR são aros que se tocam em um único ponto. A tela de entrada mostra esse mesmo símbolo em 3D (Three.js), feito a partir das medidas em `src/Mark.tsx`. Com movimento reduzido ativado, ela mostra uma imagem parada, e sem placa gráfica, o símbolo plano. O visual usa Inter Variable. As fotos ilustrativas dos perfis vêm do Unsplash e estão salvas localmente.
+Ainda faltam aplicativo para celular, notificações por e-mail, comandos pelo Slack ou Discord e outros conectores. A estrutura e a densidade da interface seguem o Linear. O nome, o logotipo, os textos e os ícones são do NEAR ou da biblioteca aberta Lucide. As medidas e as cores do tema escuro foram conferidas no aplicativo do Linear em 18/12/2026. O tema claro é aproximado. O símbolo do NEAR são aros que se tocam em um único ponto. A tela de entrada mostra esse mesmo símbolo em 3D (Three.js), feito a partir das medidas em `src/Mark.tsx`. Com movimento reduzido ativado, ela mostra uma imagem parada, e sem placa gráfica, o símbolo plano. O visual usa Inter Variable. As fotos ilustrativas dos perfis vêm do Unsplash e estão salvas localmente.
 
 ## Desenvolvimento
 
 Ambiente testado com Node.js 26, npm 11 e Chrome no macOS. Em uma nova cópia, instale as dependências com `npm ci`.
 
 - `npm start` inicia o app ou reconhece uma instância já ativa.
-- `npm run build` verifica o TypeScript e compila a interface. A pasta dist sozinha não inclui a API SQLite, que roda com o servidor local do Vite.
+- `npm run build` verifica o TypeScript e compila a interface. A pasta dist sozinha não inclui a API SQLite, que roda com o servidor do Vite ou com `server/main.ts`.
 - `npm run desktop` gera o app para macOS ou o atalho para Windows, e `npm run assistant` compila o assistente. No Mac, os dois requerem as ferramentas de linha de comando do Xcode.
-- `npm test` executa testes do servidor, das regras, dos conectores, da importação, dos blocos e do MCP, seguidos de testes Playwright na porta 5185. Todos usam bancos temporários em memória. Requer Google Chrome.
+- `npm test` precisa de um `npm run build` antes e executa testes do servidor, da versão em nuvem, das regras, dos conectores, da importação, dos blocos e do MCP, seguidos de testes Playwright na porta 5185. Todos usam bancos temporários. Requer Google Chrome.
 
 ## Licença
 

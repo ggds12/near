@@ -268,7 +268,9 @@ export function IssuePage({
                   · {r.text}
                 </div>
               ))}
-            {personal && session.user.primary && <GitHubLinks item={item} />}
+            {(team || (personal && session.user.primary)) && (
+              <GitHubLinks item={item} />
+            )}
             <div className="sub-issues">
               {!!children.length && (
                 <h4>

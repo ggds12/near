@@ -30,7 +30,7 @@ const link = z.object({
   url: s.regex(/^https?:\/\//i),
   group: s.optional(),
 });
-const payload = z.object({
+export const payload = z.object({
   ...extensions,
   teamName: s.max(80).optional(),
   teamIcon: icon.optional(),
@@ -197,6 +197,8 @@ export function teamWrite(
         throw new ApiError(400, "Circular dependency.");
       if (old) {
         item.creator = old.creator;
+        // Links come from the connector, never from a browser.
+        item.github = old.github;
         if (
           !isDeepStrictEqual(
             item.activity.slice(0, old.activity.length),

@@ -1,0 +1,35 @@
+name: near
+services:
+  near:
+    build: ..
+    image: near
+    restart: unless-stopped
+    environment:
+      NEAR_ORIGIN: https://${NEAR_DOMAIN:?Set NEAR_DOMAIN in deploy/.env}
+      NEAR_GITHUB_TOKEN: ${NEAR_GITHUB_TOKEN:-}
+      TZ: ${TZ:-America/Sao_Paulo}
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 15s
+    logging: &logs
+      options: { max-size: 10m, max-file: "3" }
+  # The only service reachable from outside.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [near]
+    environment:
+      NEAR_DOMAIN: ${NEAR_DOMAIN}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logs
+volumes:
+  caddy_data:
+  caddy_config:

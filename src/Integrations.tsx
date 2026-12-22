@@ -10,11 +10,12 @@ import {
   Copy,
   Check,
 } from "lucide-react";
-import { personal, type Issue } from "./workspace";
+import { endpoint, personal, type Issue } from "./workspace";
 
 import { useAccess } from "./Accounts";
 import { Channels } from "./Channels";
-const api = "/api/github?space=personal";
+import { AccessKeys } from "./AccessKeys";
+const api = endpoint.replace("workspace", "github");
 type Info = {
   connection: null | {
     repo: string;
@@ -35,8 +36,11 @@ export function Integrations() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const current = info?.connection;
+  const { primary } = session.user;
+  const available = team ? true : personal && primary;
+  const manage = team ? team.role === "owner" : primary;
   useEffect(() => {
-    if (!session.user.primary || !personal || busy) return;
+    if (!available || busy) return;
     const controller = new AbortController();
     async function load() {
       try {
@@ -45,7 +49,7 @@ export function Integrations() {
         setInfo(await r.json());
       } catch {
         if (!controller.signal.aborted)
-          setError("Cannot reach the local NEAR server.");
+          setError("Cannot reach the NEAR server.");
       }
     }
     void load();
@@ -86,12 +90,13 @@ export function Integrations() {
     <div className="scroll settings-page integrations">
       <div className="settings-column">
         <h2>Integrations</h2>
-        {!session.user.primary ? (
+        {personal && !primary ? (
           <p>
-            GitHub and local MCP access are reserved for the original account on
-            this Mac.
+            {session.cloud
+              ? "GitHub is available in your teams."
+              : "GitHub and local MCP access are reserved for the original account on this Mac."}
           </p>
-        ) : !personal ? (
+        ) : !available ? (
           <>
             <h3>Personal workspace</h3>
             <p>GitHub and MCP are available in your personal workspace.</p>
@@ -141,8 +146,10 @@ export function Integrations() {
               </>
             ) : (
               <p>
-                Connect a repository using your local GitHub CLI account. NEAR
-                reads branch names, latest commits and pull requests.
+                {primary
+                  ? "Connect a repository this NEAR server can access."
+                  : "Only the original NEAR account can connect a repository."}{" "}
+                NEAR reads branch names, latest commits and pull requests.
               </p>
             )}
             <p>
@@ -163,7 +170,7 @@ export function Integrations() {
             {(error || info?.error) && (
               <p role="alert">{error || info?.error}</p>
             )}
-            {current ? (
+            {!manage ? null : current ? (
               <div className="connector-actions">
                 <button disabled={disabled} onClick={() => run("disconnect")}>
                   <Unplug />
@@ -178,7 +185,7 @@ export function Integrations() {
                   {disabled ? "Syncing…" : "Sync now"}
                 </button>
               </div>
-            ) : (
+            ) : !primary ? null : (
               <form
                 className="connector-actions"
                 onSubmit={(e) => {
@@ -201,20 +208,25 @@ export function Integrations() {
                 </button>
               </form>
             )}
-            <hr />
-            <div className="connector-title">
-              <Terminal />
-              <strong>NEAR MCP</strong>
-              <span className="grow" />
-              <small>Local · stdio</small>
-            </div>
-            <p>
-              Agents can search issues, read documents, create projects, post
-              local comments and update tasks in this workspace. GitHub writes
-              are excluded.
-            </p>
+            {personal && !session.cloud && (
+              <>
+                <hr />
+                <div className="connector-title">
+                  <Terminal />
+                  <strong>NEAR MCP</strong>
+                  <span className="grow" />
+                  <small>Local · stdio</small>
+                </div>
+                <p>
+                  Agents can search issues, read documents, create projects,
+                  post local comments and update tasks in this workspace. GitHub
+                  writes are excluded.
+                </p>
+              </>
+            )}
           </>
         )}
+        {session.cloud && <AccessKeys />}
         {(personal || team) && (
           <>
             <hr />

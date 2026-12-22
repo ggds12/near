@@ -1,6 +1,6 @@
 # NEAR
 
-An open source workspace for issues, projects and docs. It runs on your own computer and keeps everything in one SQLite file.
+An open source workspace for issues, projects and docs. It runs on your own computer, or on your own server for a team, and keeps everything in one SQLite file.
 
 [Guia completo em português](README.pt-BR.md)
 
@@ -39,21 +39,21 @@ NEAR runs on macOS and Windows. Only the AI assistant needs a Mac. `npm run desk
 
 ## Know before you use it
 
-- NEAR listens only on `127.0.0.1`. It is not ready to be exposed to the internet, and people on other computers cannot join yet.
+- `npm start` listens only on `127.0.0.1` and must not be exposed to the internet. To work with people on other computers, install the server version, which is by invitation only: [deploy guide (Portuguese)](deploy/README.md).
 - Your data is in `.near/workspace.sqlite`. Close NEAR and copy that file to make a backup. Git ignores the folder. The installed app keeps its own data in `~/Library/Application Support/NEAR` or `%APPDATA%\NEAR`, with a copy from before each of the last five updates in `backups`.
-- GitHub sync uses the login of the [GitHub CLI](https://cli.github.com). NEAR never stores that token.
+- GitHub sync uses the login of the [GitHub CLI](https://cli.github.com). NEAR never stores that token. The server version uses a read-only token instead.
 
 ## Develop
 
 ```bash
-npm test        # server checks and browser tests (needs Google Chrome)
 npm run build   # type check and production bundle
+npm test        # server checks and browser tests (needs the build and Google Chrome)
 npm ci --prefix desktop/app && npm run installer   # installer for this system
 ```
 
 A push to `main` with a commit that starts with `feat:` or `fix:` publishes a new version after all tests pass. The installed apps look for it every minute. If a change needs a new Electron, raise `shell` in `desktop/app/boot.cjs`, and the apps will ask for the new installer instead.
 
-The interface is React and TypeScript in `src`. The API is in `server` and runs inside the Vite server. Tests use fictional data and an in-memory database.
+The interface is React and TypeScript in `src`. The API is in `server` and runs inside the Vite server, or in `server/main.ts` on a server. Tests use fictional data and temporary databases.
 
 The structure of the interface is inspired by Linear. NEAR is an independent project, with its own code, name and logo, and is not affiliated with Linear or with NEAR Protocol.
 

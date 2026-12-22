@@ -1,0 +1,19 @@
+# Only what the image needs. Data and secrets must never enter it.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!playwright.config.ts
+!index.html
+!public
+!server
+!src
+!checks
+!tests
+# The type check follows the checks into these two.
+!desktop/app/release.ts
+!desktop/app/update.ts
+**/.DS_Store
+**/.env*
+**/*.sqlite*

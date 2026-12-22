@@ -261,9 +261,13 @@ export function App({
   function manageTeams() {
     go("Teams");
   }
+  // The assistant runs on the person's own Mac, so a server has no such page.
+  const pages = planningPages.filter(
+    (p) => !session.cloud || p !== "Assistant",
+  );
   const [page, setPage] = useState(
     () =>
-      planningPages.find(
+      pages.find(
         (p) =>
           !settingsPages.includes(p) && location.hash === "#" + p.toLowerCase(),
       ) ?? defaultPage,
@@ -472,7 +476,7 @@ export function App({
         setDraft(null);
         return;
       }
-      const target = [...planningPages, ...settingsPages].find(
+      const target = [...pages, ...settingsPages].find(
         (p) => location.hash === "#" + p.toLowerCase(),
       );
       // Back from an issue returns to the page still mounted behind it.
@@ -632,7 +636,7 @@ export function App({
       ? []
       : ([["Import from Linear", importIssues]] as [string, () => void][])),
     ["Keyboard shortcuts", () => setModal("Shortcuts")],
-    ...["Issues", "My issues", ...listPages, ...planningPages, "Archive"].map(
+    ...["Issues", "My issues", ...listPages, ...pages, "Archive"].map(
       (p): [string, () => void] => [
         "Go to " +
           (settings.flatMap(([, v]) => v).find(([v]) => v === p)?.[1] ?? p),
@@ -957,7 +961,7 @@ export function App({
         {nav("Reviews", <ReviewsIcon />)}
         {nav("Issues", <FocusIcon />, { id: "My issues", label: "My issues" })}
         {nav("Documents", <DocumentIcon />)}
-        {nav("Agent", <AgentIcon />, { id: "Assistant" })}
+        {!session.cloud && nav("Agent", <AgentIcon />, { id: "Assistant" })}
         {section(
           "Workspace",
           <>
@@ -1627,7 +1631,7 @@ export function App({
     else if (m.name === "Switch workspace")
       content = (
         <>
-          <a href="/">
+          <a href="/?space=personal">
             <UserRound />
             Personal workspace{personal && <Check className="check" />}
           </a>
@@ -2296,10 +2300,12 @@ export function App({
           )}
         </main>
         <div className="dock">
-          <button aria-label="Ask agent" onClick={() => go("Assistant")}>
-            <AgentIcon />
-            Agent
-          </button>
+          {!session.cloud && (
+            <button aria-label="Ask agent" onClick={() => go("Assistant")}>
+              <AgentIcon />
+              Agent
+            </button>
+          )}
           <button
             aria-label="Workspace history"
             title="History"

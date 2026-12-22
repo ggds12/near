@@ -128,6 +128,10 @@ export function start(boot: Boot) {
               PATH: [process.env.PATH, ...extra].filter(Boolean).join(":"),
             }),
             NEAR_ASSISTANT: join(process.resourcesPath, "assistant"),
+            // These belong to a server and would change where the data lives.
+            NEAR_ORIGIN: "",
+            NEAR_DATA: "",
+            NEAR_LIVE_PADDING: "",
           },
         },
       );

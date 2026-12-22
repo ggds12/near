@@ -41,36 +41,67 @@ export type Snapshot = {
 };
 export const validRepo = (s: string) =>
   /^[a-z\d][a-z\d-]{0,38}\/(?!\.{1,2}$)[a-z\d_.-]{1,100}$/i.test(s);
+type Reply = {
+  errors?: unknown[];
+  data?: {
+    viewer: { login: string };
+    repository?: {
+      nameWithOwner: string;
+      refs: { nodes: Branch[]; pageInfo: { hasNextPage: boolean } };
+      pullRequests: { nodes: PR[]; pageInfo: { hasNextPage: boolean } };
+    };
+  };
+};
+/** A server uses a read-only key. On a computer, the GitHub CLI has the login. */
+async function ask(owner: string, repo: string): Promise<Reply> {
+  const key = process.env.NEAR_GITHUB_TOKEN;
+  if (key) {
+    const r = await fetch("https://api.github.com/graphql", {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(20000),
+      headers: {
+        Authorization: "Bearer " + key,
+        "Content-Type": "application/json",
+        "User-Agent": "near-workspace",
+      },
+      body: JSON.stringify({ query, variables: { owner, repo } }),
+    });
+    if (!r.ok) throw new Error();
+    return (await r.json()) as Reply;
+  }
+  const { stdout } = await run(
+    "gh",
+    [
+      "api",
+      "--hostname",
+      "github.com",
+      "graphql",
+      "-f",
+      "query=" + query,
+      "-f",
+      "owner=" + owner,
+      "-f",
+      "repo=" + repo,
+    ],
+    {
+      encoding: "utf8",
+      timeout: 20000,
+      maxBuffer: 4 * 1024 * 1024,
+      env: {
+        ...process.env,
+        GH_PROMPT_DISABLED: "1",
+        GH_NO_UPDATE_NOTIFIER: "1",
+      },
+    },
+  );
+  return JSON.parse(stdout);
+}
 export async function fetchRepo(repo: string): Promise<Snapshot> {
   if (!validRepo(repo)) throw new Error("Enter a repository as owner/name.");
   const [owner, name] = repo.split("/");
   try {
-    const { stdout } = await run(
-      "gh",
-      [
-        "api",
-        "--hostname",
-        "github.com",
-        "graphql",
-        "-f",
-        "query=" + query,
-        "-f",
-        "owner=" + owner,
-        "-f",
-        "repo=" + name,
-      ],
-      {
-        encoding: "utf8",
-        timeout: 20000,
-        maxBuffer: 4 * 1024 * 1024,
-        env: {
-          ...process.env,
-          GH_PROMPT_DISABLED: "1",
-          GH_NO_UPDATE_NOTIFIER: "1",
-        },
-      },
-    );
-    const { data, errors } = JSON.parse(stdout);
+    const { data, errors } = await ask(owner, name);
     if (errors?.length || !data?.repository) throw new Error();
     const r = data.repository;
     return {
@@ -83,7 +114,7 @@ export async function fetchRepo(repo: string): Promise<Snapshot> {
     };
   } catch {
     throw new Error(
-      "Cannot read this repository. Check its name, GitHub CLI login and access, then retry.",
+      "Cannot read this repository. Check its name and the GitHub access of this NEAR server, then retry.",
     );
   }
 }
@@ -161,9 +192,28 @@ type Meta = {
   branches: number;
   pulls: number;
 };
-export function connection(db: DatabaseSync) {
-  const config = db.prepare("SELECT * FROM github WHERE id=1").get() as
+export function setupRepos(db: DatabaseSync) {
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS repos(space INTEGER PRIMARY KEY, repo TEXT NOT NULL, synced TEXT NOT NULL, snapshot TEXT NOT NULL, account TEXT NOT NULL)",
+  );
+  // Only the personal workspace could be connected before teams could.
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='github'").get())
+    db.exec(`BEGIN IMMEDIATE;
+      INSERT OR IGNORE INTO repos SELECT ${PERSONAL},repo,synced,snapshot,account FROM github;
+      DROP TABLE github;
+      COMMIT;`);
+}
+export function connections(db: DatabaseSync) {
+  return db.prepare("SELECT space,repo FROM repos").all() as {
+    space: number;
+    repo: string;
+  }[];
+}
+const load = (db: DatabaseSync, space: number) =>
+  db.prepare("SELECT * FROM repos WHERE space=?").get(space) as
     Config | undefined;
+export function connection(db: DatabaseSync, space = PERSONAL) {
+  const config = load(db, space);
   if (!config) return null;
   const { seen, ...stats }: Meta = JSON.parse(config.snapshot);
   return {
@@ -173,10 +223,13 @@ export function connection(db: DatabaseSync) {
     ...stats,
   };
 }
-export function applySnapshot(db: DatabaseSync, snap: Snapshot) {
+export function applySnapshot(
+  db: DatabaseSync,
+  snap: Snapshot,
+  space = PERSONAL,
+) {
   return transaction(db, () => {
-    const previous = db.prepare("SELECT * FROM github WHERE id=1").get() as
-      Config | undefined;
+    const previous = load(db, space);
     if (
       previous &&
       (previous.repo !== snap.repo || previous.account !== snap.account)
@@ -194,7 +247,7 @@ export function applySnapshot(db: DatabaseSync, snap: Snapshot) {
       branches: snap.branches.length,
       pulls: snap.pulls.length,
     };
-    const { rev, data } = read(db);
+    const { rev, data } = read(db, space);
     let dirty = false;
     for (const item of data.issues) {
       if (item.archived) continue;
@@ -230,25 +283,26 @@ export function applySnapshot(db: DatabaseSync, snap: Snapshot) {
       meta.changed++;
       dirty = true;
     }
-    if (dirty) write(db, PERSONAL, rev, data, undefined, undefined, "GitHub");
+    if (dirty) write(db, space, rev, data, undefined, undefined, "GitHub");
     db.prepare(
-      "INSERT OR REPLACE INTO github(id,repo,account,synced,snapshot) VALUES(1,?,?,?,?)",
+      "INSERT OR REPLACE INTO repos(space,repo,account,synced,snapshot) VALUES(?,?,?,?,?)",
     ).run(
+      space,
       snap.repo,
       snap.account,
       new Date().toISOString(),
       JSON.stringify(meta),
     );
-    return connection(db);
+    return connection(db, space);
   });
 }
-export function disconnect(db: DatabaseSync) {
+export function disconnect(db: DatabaseSync, space = PERSONAL) {
   transaction(db, () => {
-    const { rev, data } = read(db);
+    const { rev, data } = read(db, space);
     if (data.issues.some((i) => i.github)) {
       data.issues.forEach((i) => delete i.github);
-      write(db, PERSONAL, rev, data, undefined, undefined, "GitHub");
+      write(db, space, rev, data, undefined, undefined, "GitHub");
     }
-    db.exec("DELETE FROM github");
+    db.prepare("DELETE FROM repos WHERE space=?").run(space);
   });
 }

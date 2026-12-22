@@ -4,7 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { endpoint, type Workspace } from "./workspace";
 import { Access } from "./Accounts";
 import { SignIn } from "./SignIn";
-import { type Session, teamId } from "./access";
+import {
+  type Session,
+  inviteCode,
+  landing,
+  post,
+  rememberSpace,
+  teamId,
+  teamUrl,
+} from "./access";
 import { App } from "./App";
 import { applyTheme } from "./themes";
 import "./style.css";
@@ -265,7 +273,28 @@ async function boot() {
   if (!response.ok) throw new Error();
   const session = await response.json();
   if (!session.user) {
-    root.render(<SignIn first={session.first} />);
+    root.render(<SignIn first={session.first} cloud={session.cloud} />);
+    return;
+  }
+  const code = inviteCode();
+  if (code) {
+    history.replaceState(null, "", location.pathname + location.search);
+    if (confirm("Join this team as " + session.user.name + "?"))
+      try {
+        const { team } = await post(
+          "teams",
+          { action: "join", code },
+          session.user.id,
+        );
+        location.replace(teamUrl(team));
+        return;
+      } catch (e) {
+        alert(e instanceof Error ? e.message : "Could not join the team.");
+      }
+  }
+  const start = session.cloud && landing(session);
+  if (start) {
+    location.replace(start);
     return;
   }
   const r = await fetch(endpoint, {
@@ -284,9 +313,14 @@ async function boot() {
       1200,
     );
   }
+  if (session.cloud) rememberSpace(session.user.id);
   applyTheme(session.user.id);
   root.render(<Root initial={await r.json()} session={session} />);
 }
+// A link opened in this same tab only changes the part after the #.
+addEventListener("hashchange", () => {
+  if (inviteCode()) location.reload();
+});
 boot().catch(() =>
   root.render(
     <div className="error">
